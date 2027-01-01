@@ -7559,6 +7559,53 @@ if true then
                 return CombatController.FixedAnchors[targetMobName]
               end
 
+              CombatController.GetSpawnAnchorNear = function(mobName, preferredCFrame)
+                if not preferredCFrame then
+                  return CombatController.GetSpawnAnchor(mobName)
+                end
+
+                local targetMobName = tostring(mobName)
+                local preferredPosition = (typeof(preferredCFrame) == "CFrame" and preferredCFrame.Position)
+                  or (typeof(preferredCFrame) == "Vector3" and preferredCFrame)
+                if not preferredPosition then
+                  return CombatController.GetSpawnAnchor(targetMobName)
+                end
+
+                local bestAnchor
+                local bestDistance = math.huge
+                local mobRegions = ScriptStorage.MobRegions and ScriptStorage.MobRegions[targetMobName]
+                if mobRegions then
+                  for _, regionPoint in ipairs(mobRegions) do
+                    local candidate = (typeof(regionPoint) == "CFrame" and regionPoint) or CFrame.new(regionPoint)
+                    local distance = (candidate.Position - preferredPosition).Magnitude
+                    if distance < bestDistance then
+                      bestDistance = distance
+                      bestAnchor = candidate
+                    end
+                  end
+                end
+
+                local enemies = Services.Workspace:FindFirstChild("Enemies")
+                if enemies then
+                  for _, child in ipairs(enemies:GetChildren()) do
+                    if child.Name == targetMobName then
+                      local _, rootPart = CombatController.GetAliveMob(child)
+                      if rootPart then
+                        local distance = (rootPart.Position - preferredPosition).Magnitude
+                        if distance < bestDistance then
+                          bestDistance = distance
+                          bestAnchor = rootPart.CFrame
+                        end
+                      end
+                    end
+                  end
+                end
+
+                -- A quest-anchored farm must never fall back to a global mob anchor.
+                -- That fallback is what can send a lower-level quest to a later island.
+                return bestAnchor
+              end
+
               local function hasDevilFruit()
                 if ScriptStorage and ScriptStorage.PlayerData then
                   local devilFruit = ScriptStorage.PlayerData.DevilFruit
@@ -8228,8 +8275,31 @@ if true then
                       continue
                     end
                   else
-                    currentEnemy = CombatController.Search({targetMobName})
-                    if not currentEnemy then
+                    local preferredAnchor = options.FarmAnchor and CombatController.GetSpawnAnchorNear(targetMobName, options.FarmAnchor)
+                    if preferredAnchor then
+                      local enemiesFolder = workspace:FindFirstChild("Enemies")
+                      local preferredPosition = preferredAnchor.Position
+                      local nearestDistance = math.huge
+                      if enemiesFolder then
+                        for _, child in ipairs(enemiesFolder:GetChildren()) do
+                          if child.Name == targetMobName then
+                            local _, rootPart = CombatController.GetAliveMob(child)
+                            if rootPart then
+                              local distance = (rootPart.Position - preferredPosition).Magnitude
+                              if distance < nearestDistance then
+                                nearestDistance = distance
+                                currentEnemy = child
+                              end
+                            end
+                          end
+                        end
+                      end
+                    end
+
+                    if not currentEnemy and not options.FarmAnchor then
+                      currentEnemy = CombatController.Search({targetMobName})
+                    end
+                    if not currentEnemy and not options.FarmAnchor then
                       local firstNearby = GetMonAsSortedRange()[1]
                       if firstNearby and firstNearby:FindFirstChild("HumanoidRootPart") then
                         local pos = firstNearby.HumanoidRootPart.Position
@@ -8239,8 +8309,13 @@ if true then
                       end
                     end
                     if not currentEnemy then
-                      local standby = CombatController.GetStandbyFrame(targetMobName)
-                      if not standby and ScriptStorage.MobRegions and ScriptStorage.MobRegions[targetMobName] then
+                      local standby
+                      if options.FarmAnchor then
+                        standby = CombatController.GetSpawnAnchorNear(targetMobName, options.FarmAnchor)
+                      else
+                        standby = CombatController.GetStandbyFrame(targetMobName)
+                      end
+                      if not standby and not options.FarmAnchor and ScriptStorage.MobRegions and ScriptStorage.MobRegions[targetMobName] then
                         standby = ScriptStorage.MobRegions[targetMobName][1]
                       end
                       if standby then
@@ -8265,6 +8340,9 @@ if true then
 
                   if not disableBring then
                     bringSession = CombatController.GetBringSession(targetMobName)
+                    if options.FarmAnchor then
+                      bringSession.Anchor = CombatController.GetSpawnAnchorNear(targetMobName, options.FarmAnchor) or bringSession.Anchor
+                    end
                     CombatController.RefreshBringTargets(targetMobName, bringSession)
                   end
 
@@ -9680,7 +9758,7 @@ if true then
 
                             SetTask("MainTask", "Level Farming | " .. (currentQuest .. " | Defeating Enemies"))
                             local now4 = os.time()
-                            CombatController.Attack(currentQuest, nil, nil, nil, {AllowBring = true, CheckQuest = true, StopCondition = fn34})
+                            CombatController.Attack(currentQuest, nil, nil, nil, {AllowBring = true, CheckQuest = true, StopCondition = fn34, FarmAnchor = currentNpc})
                             LevelFarmTTL = (LevelFarmTTL + os.time()) - now4
                             return
                           end
@@ -9886,7 +9964,7 @@ if true then
 
                               SetTask("MainTask", "Level Farming | Under Water | " .. (currentQuest .. " | Defeating Enemies"))
                               local now4 = os.time()
-                              CombatController.Attack(currentQuest, nil, nil, nil, {AllowBring = true, CheckQuest = true})
+                              CombatController.Attack(currentQuest, nil, nil, nil, {AllowBring = true, CheckQuest = true, FarmAnchor = cframe})
                               LevelFarmTTL = (LevelFarmTTL + os.time()) - now4
                               return
                             end
