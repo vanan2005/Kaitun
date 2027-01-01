@@ -10185,24 +10185,105 @@ if true then
               end
             end)
 
-            FunctionsHandler.LocalPlayerController:RegisterMethod("ToggleAbilities", function(arg, arg2)
-              if arg ~= "Buso" then
+            local hakiToggleState = {BusoAttemptAt = 0, ObservationAttemptAt = 0}
+
+            local function isBusoActive()
+              local character = LocalPlayer.Character
+              if not character then
+                return false
+              end
+
+              if character:FindFirstChild("_BusoLayer1") or character:FindFirstChild("HasBuso") then
+                return true
+              end
+
+              local ok, hasTag = pcall(function()
+                return LocalPlayer:HasTag("Buso")
+              end)
+              return ok and hasTag == true
+            end
+
+            local function isObservationActive()
+              local ok, active = pcall(function()
+                local events = Services.ReplicatedStorage:FindFirstChild("Events")
+                local detector = events and events:FindFirstChild("IsObservationActive")
+                if detector and detector:IsA("RemoteFunction") then
+                  return detector:Invoke()
+                end
+                return nil
+              end)
+
+              if ok and active ~= nil then
+                return active == true
+              end
+
+              local lighting = game:GetService("Lighting")
+              local blur = lighting:FindFirstChild("Blur")
+              return blur ~= nil and blur.Enabled == true
+            end
+
+            local function toggleObservation()
+              local character = LocalPlayer.Character
+              if not character or character:FindFirstChild("KenDisabled") or isObservationActive() then
                 return
               end
 
-              if not LocalPlayer:HasTag("Buso") then
-                if not arg2 then
-                  return
-                end
+              local ok, globalModule = pcall(function()
+                local globalScript = Services.ReplicatedStorage:FindFirstChild("Global")
+                return globalScript and require(globalScript)
+              end)
+              if not ok or type(globalModule) ~= "table" or not globalModule.OM then
+                return
               end
 
-              Remotes.CommF_:InvokeServer("Buso")
+              pcall(function()
+                globalModule.OM:setActive(true)
+              end)
+              pcall(function()
+                Remotes.CommE:FireServer("Ken", true)
+              end)
+            end
+
+            FunctionsHandler.LocalPlayerController:RegisterMethod("ToggleAbilities", function(arg, arg2)
+              if not arg2 then
+                return
+              end
+
+              local now4 = os.clock()
+              if arg == "Buso" then
+                if isBusoActive() or (now4 - hakiToggleState.BusoAttemptAt) < 1.5 then
+                  return
+                end
+
+                hakiToggleState.BusoAttemptAt = now4
+                pcall(function()
+                  Remotes.CommF_:InvokeServer("Buso")
+                end)
+              elseif arg == "Observation" then
+                if isObservationActive() or (now4 - hakiToggleState.ObservationAttemptAt) < 2 then
+                  return
+                end
+
+                hakiToggleState.ObservationAttemptAt = now4
+                toggleObservation()
+              end
             end)
 
             FunctionsHandler.LocalPlayerController:RegisterMethod("ConfigurationAbilitiesToggle", function()
-              FunctionsHandler.LocalPlayerController.Methods.ToggleAbilities:Call("Buso", SCRIPT_CONFIG.BUSO)
-              FunctionsHandler.LocalPlayerController.Methods.ToggleAbilities:Call("Observation", SCRIPT_CONFIG.OBSERVATION)
+              local hakiConfig = Config["Buy Haki"] or {}
+              FunctionsHandler.LocalPlayerController.Methods.ToggleAbilities:Call("Buso", hakiConfig.Buso ~= false)
+              FunctionsHandler.LocalPlayerController.Methods.ToggleAbilities:Call("Observation", hakiConfig.Observation ~= false)
             end)
+
+            local function ensureCombatHaki()
+              local hakiConfig = Config["Buy Haki"] or {}
+              if hakiConfig.Buso ~= false then
+                FunctionsHandler.LocalPlayerController.Methods.ToggleAbilities:Call("Buso", true)
+              end
+              if hakiConfig.Observation ~= false then
+                FunctionsHandler.LocalPlayerController.Methods.ToggleAbilities:Call("Observation", true)
+              end
+            end
 
             MeleeBuyRefreshCache = {CheckedAt = 0, Result = nil}
             MeleeBuyBusy = false
@@ -17494,6 +17575,7 @@ if true then
                   end
 
                   RefreshPlayerData()
+                  pcall(ensureCombatHaki)
 
                   if runtimeUI then
                     if runtimeUI.SyncRuntimeUI then

@@ -11,6 +11,7 @@ Included in the local build:
 - quest detection through `HUDRoot.Root.HUD.CoreSafeArea.QuestWindow.Title_1`, `TrackedQuestFrame`, and `Main.Quest`, with start retries and NPC refresh;
 - quest-NPC fallback matching through the live `workspace.NPCs`/`ReplicatedStorage.NPCs` containers, plus guarded map lookups for Sea travel, Library, Tushita, Yama, and CDK flows;
 - initialized Kaitun timing state, corrected raid fruit pricing dispatch, and safe fruit-name parsing for unknown inventory IDs;
+- automatic combat Haki activation for Buso and Observation, with active-state checks, retry throttling, `KenDisabled` handling, and the Banana-derived `Global.OM`/`CommE` path;
 - icon download from `https://raw.githubusercontent.com/vanan2005/Kaitun/main/1000383129.png` when the repository is public and the executor exposes `writefile` plus `getcustomasset` or `getsynasset`.
 
 Run after the repository and icon URL are publicly readable:
