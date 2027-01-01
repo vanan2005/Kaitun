@@ -1825,6 +1825,7 @@ if true then
 
               now3 = os.time()
               lastIdleTick = os.time()
+              submergedWaitTick = os.clock()
               local n5
 
               if isfile("AndepzaiHubKaitunGodMax" .. ("/.tdif-" .. game.Players.LocalPlayer.Name)) then
@@ -12876,7 +12877,7 @@ if true then
 
                 if v19.Name then
                   n5 = (tonumber(v19.Count) or tonumber(v19.Amount)) or 0
-                  num = tonumber(v19.Price) or submergedWaitTick(v19.Name)
+                  num = tonumber(v19.Price) or fn23(v19.Name)
                   flag8 = v19.Type == "Blox Fruit"
 
                   if flag8 then
@@ -12896,7 +12897,7 @@ if true then
                       flag8 = v19.Type == "Tool"
 
                       if flag8 then
-                        flag8 = submergedWaitTick(v19.Name) > 1
+                        flag8 = fn23(v19.Name) > 1
 
                         if n5 <= 0 then
                         elseif flag8 then
