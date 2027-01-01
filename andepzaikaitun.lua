@@ -2199,7 +2199,8 @@ if true then
               end})
 
               setmetatable(ScriptStorage.Map, {__index = function(arg, arg2)
-                local v16 = Services.Workspace.Map:FindFirstChild(arg2)
+                local map = Services.Workspace:FindFirstChild("Map")
+                local v16 = map and map:FindFirstChild(arg2)
                 if v16 then
                   return v16
                 end
@@ -3981,7 +3982,9 @@ if true then
               end
 
               local function formatFruitName(arg)
-                return string.match(arg, "(((%u)%-?)([^-.]+))$") .. " Fruit"
+                local raw = tostring(arg or "")
+                local matched = string.match(raw, "(((%u)%-?)([^-.]+))$")
+                return (matched and (matched .. " Fruit")) or raw
               end
 
               FruitIdToName = formatFruitName
@@ -4001,7 +4004,11 @@ if true then
               end
 
               FruitNameToId = function(arg)
-                local v16 = Split(arg)[1]
+                local parts = Split(tostring(arg or ""))
+                local v16 = parts[1]
+                if not v16 or v16 == "" then
+                  return nil
+                end
                 return v16 .. ("-" .. v16)
               end
 
@@ -4403,8 +4410,20 @@ if true then
 
                                   if pos then
                                     exitTo6 = 2
+                                    arg.CurrentNpc = (child:IsA("Model") and (child:GetPivot() or child.PrimaryPart and child.PrimaryPart.CFrame))
+                                      or (child:IsA("BasePart") and child.CFrame)
+                                    if arg.CurrentNpc then
+                                      flag6 = true
+                                      break
+                                    end
                                   elseif str9:find(str8, 1, true) then
                                     exitTo6 = 3
+                                    arg.CurrentNpc = (child:IsA("Model") and (child:GetPivot() or child.PrimaryPart and child.PrimaryPart.CFrame))
+                                      or (child:IsA("BasePart") and child.CFrame)
+                                    if arg.CurrentNpc then
+                                      flag6 = true
+                                      break
+                                    end
                                   end
                                 else
                                   pos = str9:find("giver")
@@ -4414,8 +4433,20 @@ if true then
 
                                     if pos then
                                       exitTo6 = 2
+                                      arg.CurrentNpc = (child:IsA("Model") and (child:GetPivot() or child.PrimaryPart and child.PrimaryPart.CFrame))
+                                        or (child:IsA("BasePart") and child.CFrame)
+                                      if arg.CurrentNpc then
+                                        flag6 = true
+                                        break
+                                      end
                                     elseif str9:find(str8, 1, true) then
                                       exitTo6 = 3
+                                      arg.CurrentNpc = (child:IsA("Model") and (child:GetPivot() or child.PrimaryPart and child.PrimaryPart.CFrame))
+                                        or (child:IsA("BasePart") and child.CFrame)
+                                      if arg.CurrentNpc then
+                                        flag6 = true
+                                        break
+                                      end
                                     else
                                       break
                                     end
@@ -9312,9 +9343,17 @@ if true then
                           Remotes.CommF_:InvokeServer("TravelDressrosa")
                         end
                       end
-                    elseif currentSeaQuestlineComplete and not Services.Workspace.Map.IceCastle.Hall.LibraryDoor:FindFirstChild("PhoeyuDoor") then
-                      Remotes.CommF_:InvokeServer("TravelZou")
-                      SetTask("MainTask", "Sea Travel | Teleporting to Third Sea")
+                    else
+                      local map = Services.Workspace:FindFirstChild("Map")
+                      local iceCastle = map and map:FindFirstChild("IceCastle")
+                      local hall = iceCastle and iceCastle:FindFirstChild("Hall")
+                      local libraryDoor = hall and hall:FindFirstChild("LibraryDoor")
+                      local thirdSeaDoorOpen = libraryDoor and libraryDoor:FindFirstChild("PhoeyuDoor") ~= nil
+
+                      if currentSeaQuestlineComplete and not thirdSeaDoorOpen then
+                        Remotes.CommF_:InvokeServer("TravelZou")
+                        SetTask("MainTask", "Sea Travel | Teleporting to Third Sea")
+                      end
                     end
                   elseif level >= 700 then
                     if SeaIndex == 1 and currentSeaQuestlineComplete then
@@ -14395,7 +14434,11 @@ if true then
                 end
 
                 if SeaIndex == 2 then
-                  if Services.Workspace.Map.IceCastle.Hall.LibraryDoor:FindFirstChild("PhoeyuDoor") then
+                  local map = Services.Workspace:FindFirstChild("Map")
+                  local iceCastle = map and map:FindFirstChild("IceCastle")
+                  local hall = iceCastle and iceCastle:FindFirstChild("Hall")
+                  local libraryDoor = hall and hall:FindFirstChild("LibraryDoor")
+                  if libraryDoor and libraryDoor:FindFirstChild("PhoeyuDoor") then
                     table.insert(SpecialItems, "Library Key")
                     IceAdmiralPassed = false
                   end
@@ -15395,9 +15438,11 @@ if true then
             end
 
             local now4 = os.clock()
+            local map = workspace:FindFirstChild("Map")
 
             while true do
-              if not (workspace.Map:FindFirstChild("Waterfall") and workspace.Map.Waterfall:FindFirstChild("SealedKatana")) then
+              local waterfall = map and map:FindFirstChild("Waterfall")
+              if not (waterfall and waterfall:FindFirstChild("SealedKatana")) then
                 if (os.clock() - now4) < 25 then
                   task.wait(0.1)
                   continue
@@ -15407,15 +15452,13 @@ if true then
               break
             end
 
-            if workspace.Map:FindFirstChild("Waterfall") then
-              if workspace.Map.Waterfall:FindFirstChild("SealedKatana") then
-                if workspace.Map.Waterfall.SealedKatana:FindFirstChild("Hitbox") then
-                  if workspace.Map.Waterfall.SealedKatana.Hitbox:FindFirstChild("ClickDetector") then
-                    fireclickdetector(workspace.Map.Waterfall.SealedKatana.Hitbox.ClickDetector)
+            local waterfall = map and map:FindFirstChild("Waterfall")
+            local sealedKatana = waterfall and waterfall:FindFirstChild("SealedKatana")
+            local hitbox = sealedKatana and sealedKatana:FindFirstChild("Hitbox")
+            local clickDetector = hitbox and hitbox:FindFirstChild("ClickDetector")
+            if clickDetector then
+                    fireclickdetector(clickDetector)
                     return
-                  end
-                end
-              end
             end
           end)
 
@@ -15876,7 +15919,13 @@ if true then
             end
 
             if ScriptStorage.Tools["Holy Torch"] then
-              local questTorches = workspace.Map.Turtle.QuestTorches
+              local map = workspace:FindFirstChild("Map")
+              local turtle = map and map:FindFirstChild("Turtle")
+              local questTorches = turtle and turtle:FindFirstChild("QuestTorches")
+              if not questTorches then
+                SetTask("MainTask", "Tushita | Waiting for torch room")
+                return
+              end
 
               for i = 1, 5 do
                 local v15 = questTorches:FindFirstChild("Torch" .. i)
@@ -15954,7 +16003,10 @@ if true then
                   local response = (CdkProgess or Remotes.CommF_:InvokeServer("CDKQuest", "Progress")) or "uwu"
 
                   if response ~= "uwu" then
-                    if workspace.Map.Turtle.Cursed:FindFirstChild("Breakable") then
+                    local map = workspace:FindFirstChild("Map")
+                    local turtle = map and map:FindFirstChild("Turtle")
+                    local cursed = turtle and turtle:FindFirstChild("Cursed")
+                    if cursed and cursed:FindFirstChild("Breakable") then
                       return {"break"}
                     end
                     local tbl = {Good = "Tushita", Evil = "Yama"}
@@ -16294,8 +16346,16 @@ if true then
                   return
                 end
 
+                local map = workspace:FindFirstChild("Map")
+                local turtle = map and map:FindFirstChild("Turtle")
+                local cursed = turtle and turtle:FindFirstChild("Cursed")
+                if not cursed then
+                  SetTask("MainTask", "CDK | Waiting for cursed room")
+                  return
+                end
+
                 for i = 1, 3 do
-                  local v15 = workspace.Map.Turtle.Cursed:FindFirstChild("Pedestal" .. i)
+                  local v15 = cursed:FindFirstChild("Pedestal" .. i)
 
                   if v15 then
                     if v15:FindFirstChild("ProximityPrompt") then
@@ -16330,8 +16390,13 @@ if true then
                 return
               end
 
-              if workspace.Map.Turtle.Cursed.Pedestal3.ProximityPrompt.Enabled then
-                fireproximityprompt(workspace.Map.Turtle.Cursed.Pedestal3.ProximityPrompt)
+              local map = workspace:FindFirstChild("Map")
+              local turtle = map and map:FindFirstChild("Turtle")
+              local cursed = turtle and turtle:FindFirstChild("Cursed")
+              local pedestal3 = cursed and cursed:FindFirstChild("Pedestal3")
+              local pedestalPrompt = pedestal3 and pedestal3:FindFirstChildOfClass("ProximityPrompt")
+              if pedestalPrompt and pedestalPrompt.Enabled then
+                fireproximityprompt(pedestalPrompt)
                 task.wait(1)
 
                 pcall(function()
@@ -16360,7 +16425,15 @@ if true then
               return
             end
 
-            TweenController.Create(workspace.Map.Turtle.Cursed.Breakable.CFrame)
+            local map = workspace:FindFirstChild("Map")
+            local turtle = map and map:FindFirstChild("Turtle")
+            local cursed = turtle and turtle:FindFirstChild("Cursed")
+            local breakable = cursed and cursed:FindFirstChild("Breakable")
+            if not breakable or not breakable:IsA("BasePart") then
+              SetTask("MainTask", "CDK | Waiting for breakable door")
+              return
+            end
+            TweenController.Create(breakable.CFrame)
             Remotes.CommF_:InvokeServer("CDKQuest", "OpenDoor")
             Remotes.CommF_:InvokeServer("CDKQuest", "OpenDoor", true)
             CdkProgess = nil
