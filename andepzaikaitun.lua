@@ -9,6 +9,9 @@ getgenv().__ANDEPZAI_SCRIPT_ROUTE = "kaigod"
 Config = {
     Name = "Kaitun",
     MaxLevel = 3000,
+    -- Tùy chọn độc lập, có thể đổi trước khi chạy qua getgenv().AndepzaiOptions.
+    CollectDrops = true, Yama = true, Tushita = true,
+    AllowTrevorFruit = false,
     CompleteSeaQuestlineBeforeTravel = true,
     -- Provenance: supplied Andepzai base's existing Sea 1/Sea 2 travel gates.
     SeaQuestLevelCaps = {[1] = 700, [2] = 1500},
@@ -43,6 +46,14 @@ Config = {
     WebhookIntervalMinutes = 5
 }
 
+do
+  local options = getgenv().AndepzaiOptions
+  if type(options) == "table" then
+    for _, key in ipairs({"CollectDrops", "Yama", "Tushita", "CursedDualKatana", "SoulGuitar", "AllowTrevorFruit", "AutoHop", "HopWhenIdle", "FpsBoost"}) do
+      if type(options[key]) == "boolean" then Config[key] = options[key] end
+    end
+  end
+end
 -- Safe initialization & Environment Polyfills
 repeat task.wait() until game:IsLoaded() and game:GetService("Players").LocalPlayer
 local Players = game:GetService("Players")
@@ -464,33 +475,9 @@ if true then
         return pcallHttpHandler(arg2)
       end
 
-      local gethwidFunc = (type(gethwid) == "function" and gethwid) or nil
-      local getfingerprintFunc = (type(getfingerprint) == "function" and getfingerprint) or nil
 
-      local function getHWID()
-        if gethwidFunc then
-          return gethwidFunc()
-        end
-
-        if getfingerprintFunc then
-          return getfingerprintFunc()
-        end
-        return HttpService:GenerateGUID(false)
-      end
-
-      local currentHwid = getHWID()
-      local key_ = getgenv().Key
-      local name
-
-      if not key_ then
-        key_ = _G.Key
-      end
-
-      if localPlayer then
-        name = localPlayer.Name or "unknown"
-      else
-        name = "unknown"
-      end
+      local key_ = getgenv().Key or _G.Key
+      local name = localPlayer and localPlayer.Name or "unknown"
 
       logLoaderInfo("Initialized successfully (" .. (string.format("%.2f", os.clock() - now) .. "s)."))
       if type(destroyLoaderUI) == "function" then
@@ -1826,6 +1813,7 @@ if true then
           end
 
           local function startKaitunBot()
+            local CurrentTask
             local lastIdleTick, runtimeUI, fn22, ItemReplicationService, fn23, submergedWaitTick, canUseBypass, checkBypassCond, getBypassSpawn, v15
             local cframe, n4, cframe2, questAllowMap, questNameOverrides, normQuestName, matchQuestTitle, stripQuestSpaces, resetCurrentQuest, QuestController
             local safeInstanceCFrame, questTargetMatches, stopTween, ensureCombatHaki
@@ -3510,7 +3498,11 @@ if true then
 
               GodhumanMaterials = {["Fish Tail"] = {20, 3, {"Fishman Raider", "Fishman Captain"}, {"DeepForestIsland3", 1, 1775, "Turtle Adventure Quest Giver"}}, ["Dragon Scale"] = {10, 3, {"Dragon Crew Warrior", "Dragon Crew Archer"}, {"DragonCrewQuest", 1, 1575, "Dragon Crew Quest Giver"}}, ["Magma Ore"] = {20, 2, {"Magma Ninja"}, {"FireSideQuest", 1, 1100, "Fire Quest Giver"}}, ["Mystic Droplet"] = {10, 2, {"Sea Soldier", "Water Fighter"}, {"ForgottenQuest", 2, 1425, "Forgotten Quest Giver"}}}
               SeaIndexes = {"Main", "Dressrosa", "Zou"}
-              TasksOrder = {"CannonBuyController", "MeleeBuyController", "SpecialBossesTask", "RaidController", "Trevor", "UtillyItemsActivitation", "ColosseumPuzzle", "Wenlocktoad", "ThirdSeaPuzzle", "PirateRaid", "SecondSeaPuzzle", "ThirdSeaPuzzle", "CollectDrops", "BossesTask", "LevelFarm"}
+              TasksOrder = {"CannonBuyController", "MeleeBuyController", "SpecialBossesTask", "RaidController",
+                "Trevor", "UtillyItemsActivitation", "ColosseumPuzzle", "ThirdSeaPuzzle", "PirateRaid",
+                "SecondSeaPuzzle", "CollectDrops", "Yama", "Tushita", "CursedDualKatana", "SoulGuitar",
+                "BossesTask", "LevelFarm"}
+
               MaxLevel = tonumber(Config.MaxLevel) or 3000
               placeId = game.PlaceId
 
@@ -3520,7 +3512,7 @@ if true then
                     if placeId ~= 79091703265657 then
                       if placeId ~= 7449423635 then
                         if placeId ~= 100117331123089 then
-                          warn("Unknown PlaceId, defaulting SeaIndex=1:", placeId)
+                          error("Andepzai: unsupported PlaceId "..tostring(placeId))
                           Sea = "Main"
                           SeaIndex = 1
                         else
@@ -4023,559 +4015,137 @@ if true then
               end
 
               QuestController = {CurrentLevel = 2, DoubleQuest = true, CurrentQuests = {}, BlacklistedQuestIds = {BartiloQuest = 1, CitizenQuest = 1, ImpelQuest = 1}}
-              local npcList = require(game.ReplicatedStorage.GuideModule).Data.NPCList
+              local replicated = game:GetService("ReplicatedStorage")
+              local questsModule = replicated:WaitForChild("Quests",15)
+              assert(questsModule, "Quests chưa được tải")
+              QuestController.Quests = require(questsModule)
+              QuestController.Set = function(self,k,v) self[k]=v end
+              do
+                -- RealKid 01 lines 113543-113689, world coordinates (studs, Y up). Build unknown.
+              local giver={
+                  BanditQuest1=CFrame.new(1049.91, 14.76, 1553.69),
+                  JungleQuest=CFrame.new(-1682.12, 50.07, 175.15),
+                  BuggyQuest1=CFrame.new(-1151.81, 17.3, 3861.56),
+                  DesertQuest=CFrame.new(869.77, 5.9, 4454.12),
+                  SnowQuest=CFrame.new(1395.42, 78.03, -1305.22),
+                  MarineQuest2=CFrame.new(-4688.98, 5.88, 4226.45),
+                  SkyQuest=CFrame.new(-4742.24, 967.4, -745.69),
+                  PrisonerQuest=CFrame.new(5201.2, 19.55, 735.93),
+                  ImpelQuest=CFrame.new(5318.15, 19.55, 862.04),
+                  ColosseumQuest=CFrame.new(-1345.07, 12.48, -2916.7),
+                  MagmaQuest=CFrame.new(-5309.46, 18.47, 8487.28),
+                  FishmanQuest=CFrame.new(61401.22, 24.94, 1619.03),
+                  SkyExp1Quest=CFrame.new(-4316.51, 1087.41, -557.15),
+                  SkyExp2Quest=CFrame.new(-5953.78, 5469.44, 2092.76),
+                  FountainQuest=CFrame.new(5256.22, 76.09, 4088.06),
+                  Area1Quest=CFrame.new(-429.54, 71.77, 1836.18),
+                  Area2Quest=CFrame.new(638.44, 71.77, 918.28),
+                  MarineQuest3=CFrame.new(-2440.8, 71.71, -3216.07),
+                  ZombieQuest=CFrame.new(-5497.06, 47.59, -795.24),
+                  SnowMountainQuest=CFrame.new(609.86, 400.12, -5372.26),
+                  IceSideQuest=CFrame.new(-6064.07, 15.24, -4902.98),
+                  FireSideQuest=CFrame.new(-5428.03, 15.06, -5299.43),
+                  ShipQuest1=CFrame.new(1037.8, 125.09, 32911.6),
+                  ShipQuest2=CFrame.new(968.81, 125.09, 33244.13),
+                  FrostQuest=CFrame.new(5667.66, 26.8, -6486.09),
+                  ForgottenQuest=CFrame.new(-3054.53, 239.96, -10144.42),
+                  PiratePortQuest=CFrame.new(-449.16, 108.62, 5948),
+                  DragonCrewQuest=CFrame.new(6737.78, 127.43, -713.23),
+                  VenomCrewQuest=CFrame.new(5212.94, 1004.12, 755.67),
+                  MarineTreeIsland=CFrame.new(2484.07, 74.28, -6786.64),
+                  DeepForestIsland3=CFrame.new(-10581.66, 330.87, -8761.19),
+                  DeepForestIsland=CFrame.new(-13234.04, 331.49, -7625.4),
+                  DeepForestIsland2=CFrame.new(-12680.38, 389.97, -9902.02),
+                  HauntedQuest1=CFrame.new(-9479.22, 141.22, 5566.09),
+                  HauntedQuest2=CFrame.new(-9516.99, 172.02, 6078.47),
+                  NutsIslandQuest=CFrame.new(-2104.39, 38.1, -10194.22),
+                  IceCreamIslandQuest=CFrame.new(-820.65, 65.82, -10965.8),
+                  CakeQuest1=CFrame.new(-2021.32, 37.8, -12028.73),
+                  CakeQuest2=CFrame.new(-1927.92, 37.8, -12842.54),
+                  ChocQuest1=CFrame.new(233.23, 29.88, -12201.23),
+                  ChocQuest2=CFrame.new(150.51, 30.69, -12774.5),
+                  CandyQuest1=CFrame.new(-1167, 60, -14491),
+                  TikiQuest1=CFrame.new(-16547.75, 61.14, -173.41),
+                  TikiQuest2=CFrame.new(-16539.08, 55.69, 1051.57),
+                  TikiQuest3=CFrame.new(-16666.57, 105.29, 1576.69),
+                  SubmergedQuest1=CFrame.new(10778.88, -2087.72, 9265.18),
+                  SubmergedQuest2=CFrame.new(10880.69, -2086.2, 10032.62),
+                  SubmergedQuest3=CFrame.new(9640.09, -1992.45, 9613.65),
+              }
 
-              while true do
-                task.wait(0.05)
-
-                if not game.Players.LocalPlayer:FindFirstChild("Data") then
-                  if not game.Players.LocalPlayer.DataLoaded then
-                    continue
-                  end
-                end
-
-                if not ScriptStorage then
-                  continue
-                end
-                break
-              end
-
-              QuestController.Quests = require(game.ReplicatedStorage.Quests)
-              local tbl11 = {}
-
-              QuestController.Set = function(arg, arg2, arg3)
-                arg[arg2] = arg3
-              end
-
-              QuestController.RefreshQuest = function(arg)
-                local now5 = os.clock()
-                local flag6, pos
-                arg.CurrentNpc = nil
-
-                while true do
-                  local v16 = GetLiveLevel()
-                  local flag7 = not v16
-
-                  if v16 then
-                    if GetLiveLevel() == 0 then
-                      while (os.clock() - now5) < 2 do
-                        task.wait(0.05)
-                        local exitTo5 = nil
-
-                        while true do
-                          v16 = GetLiveLevel()
-                          flag7 = not v16
-
-                          if v16 then
-                            exitTo5 = 1
-                          else
-                            if flag7 then
-                              if (os.clock() - now5) < 2 then
-                                task.wait(0.05)
-                                continue
+                local function selectRepeatable(book, blocked, level, sea, team)
+                  local best
+                  for id,group in pairs(book) do
+                    if type(id)=="string" and not blocked[id] and type(group)=="table" then
+                      for index,row in pairs(group) do
+                        local req=type(row)=="table" and tonumber(row.LevelReq)
+                        if req and req>=1 and req<=level and type(index)=="number" and type(row.Task)=="table"
+                           and (req<700 and 1 or req<1500 and 2 or 3)==sea then
+                          for mob,count in pairs(row.Task) do
+                            if type(mob)=="string" and (tonumber(count) or 0)>1 and
+                              (level>=10 or mob:lower():find(team=="Marines" and "trainee" or "bandit",1,true)) then
+                              if not best or req>best.req or (req==best.req and (id<best.id or
+                                  (id==best.id and (index<best.index or (index==best.index and mob<best.mob))))) then
+                                best={id=id,index=index,req=req,mob=mob,title=row.Name or mob}
                               end
                             end
                           end
-
-                          break
                         end
-
-                        if exitTo5 == 1 then
-                          if GetLiveLevel() == 0 then
-                            continue
-                          end
-                        end
-
-                        break
-                      end
-                    end
-
-                    local level = GetLiveLevel()
-
-                    if level then
-                      if level == 0 then
-                        level = 1
-                      end
-                    else
-                      level = 1
-                    end
-
-                    ScriptStorage.PlayerData.Level = level
-                    local name2
-
-                    if LocalPlayer.Team then
-                      name2 = LocalPlayer.Team.Name
-
-                      if not name2 then
-                        if Config.Team ~= "Marines" then
-                          name2 = "Pirates"
-                        else
-                          name2 = "Marines"
-                        end
-                      end
-                    elseif Config.Team ~= "Marines" then
-                      name2 = "Pirates"
-                    else
-                      name2 = "Marines"
-                    end
-
-                    local flag8 = level < 10
-                    local str4
-
-                    if flag8 then
-                      if name2 ~= "Marines" then
-                        str4 = "bandit"
-                      else
-                        str4 = "trainee"
-                      end
-                    else
-                      str4 = flag8
-                    end
-
-                    local function fn38(arg2)
-                      if str4 then
-                        local task_ = arg2[1].Task or {}
-
-                        for k in pairs(task_) do
-                          if tostring(k):lower():find(str4, 1, true) then
-                            return true
-                          end
-                        end
-
-                        return false
-                      end
-
-                      return true
-                    end
-
-                    local v17 = nil
-                    local n9 = -1
-                    local v18 = nil
-                    local v19 = nil
-
-                    for k, v20 in pairs(QuestController.Quests) do
-                    if not QuestController.BlacklistedQuestIds[k] and v20[1] and v20[1].LevelReq <= level then
-                      if n9 < v20[1].LevelReq and fn38(v20) then
-                          n9 = v20[1].LevelReq
-                          v18 = k
-                          v19 = v20
                       end
                     end
                   end
-
-                  if v19 then
-                      v19 = table.clone(v19)
-                      local n10 = #v19
-                      local v20 = v19[n10]
-
-                      if v20 then
-                        if v20.Task then
-                          for _, v22 in pairs(v20.Task) do
-                            if v22 == 1 then
-                              table.remove(v19, #v19)
-                              break
-                            end
-                          end
+                  return best
+                end
+                local function findGiver(q)
+                  local override=questNameOverrides[q.id]
+                  if override and matchQuestTitle then
+                    local ok,cf=pcall(matchQuestTitle,override)
+                    if ok and typeof(cf)=="CFrame" then return cf end
+                  end
+                  local guide=replicated:FindFirstChild("GuideModule")
+                  local ok,data=pcall(require,guide)
+                  local list=ok and data and data.Data and data.Data.NPCList
+                  local best,distance=nil,math.huge
+                  local anchor=giver[q.id]
+                  if type(list)=="table" then
+                    for npc,meta in pairs(list) do
+                      if type(meta)=="table" and type(meta.Levels)=="table" and table.find(meta.Levels,q.req) then
+                        local cf
+                        if typeof(meta.Position)=="Vector3" then cf=CFrame.new(meta.Position)
+                        elseif typeof(meta.Position)=="CFrame" then cf=meta.Position
+                        elseif typeof(npc)=="Instance" and (npc:IsA("Model") or npc:IsA("BasePart")) then cf=npc:GetPivot() end
+                        if cf and cf.Position.Magnitude<250000 then
+                          local d=anchor and (cf.Position-anchor.Position).Magnitude or 0
+                          if d<distance then best,distance=cf,d end
                         end
                       end
-
-                      if #v19 == 0 then
-                        resetCurrentQuest("quest_family_empty", "[Quest.Refresh] no repeatable quest in " .. tostring(v18))
-                        return
-                      end
-                      arg.CurrentQuestId = v18
-                      arg.CurrentQuests = v19
-                      arg.LastRefreshLevel = level
-                      local n11 = 1
-
-                      for i, v22 in ipairs(v19) do
-                        if v22 then
-                          local levelReq = v22.LevelReq
-
-                          if levelReq then
-                            if levelReq <= level then
-                              n11 = i
-                            end
-                          elseif level >= 0 then
-                            n11 = i
-                          end
-                        end
-                      end
-
-                      local v22 = v19[n11]
-                      v22 = v22 or v19[#v19]
-                      local levelReq = v22.LevelReq
-                      local name3 = v22.Name or "?"
-                      local str5 = tostring(v18)
-                      local str6 = str5 .. ("_" .. tostring(v22.LevelReq or ""))
-
-                      local function fn39(arg2)
-                        if ScriptStorage then
-                          if ScriptStorage.MobRegions then
-                            if ScriptStorage.MobRegions[arg2] then
-                              if ScriptStorage.MobRegions[arg2][1] then
-                                local v23 = ScriptStorage.MobRegions[arg2][1]
-
-                                if typeof(v23) == "CFrame" then
-                                  local position = v23.Position
-                                  if position then
-                                    return position
-                                  end
-                                end
-
-                                return v23
-                              end
-                            end
-                          end
-                        end
-
-                        local fortBuilderReplicatedSpawnPositi = game:GetService("ReplicatedStorage"):FindFirstChild("FortBuilderReplicatedSpawnPositionsFolder")
-
-                        if fortBuilderReplicatedSpawnPositi then
-                          if fortBuilderReplicatedSpawnPositi:FindFirstChild(arg2) then
-                            local v23 = fortBuilderReplicatedSpawnPositi[arg2]
-                            local position
-
-                            if v23:IsA("BasePart") then
-                              position = v23.Position
-
-                              if not position then
-                                position = v23:IsA("Model")
-                                if position then
-                                  return v23:GetPivot().Position
-                                end
-                              end
-                            else
-                              position = v23:IsA("Model")
-                              if position then
-                                return v23:GetPivot().Position
-                              end
-                            end
-
-                            return position
-                          end
-                        end
-
-                        if workspace:FindFirstChild("_WorldOrigin") then
-                          local enemySpawns = workspace._WorldOrigin:FindFirstChild("EnemySpawns")
-
-                          if enemySpawns then
-                            for _, child in ipairs(enemySpawns:GetChildren()) do
-                              if child.Name:find(arg2, 1, true) then
-                                local position
-
-                                if child:IsA("BasePart") then
-                                  position = child.Position
-
-                                  if not position then
-                                    position = child:IsA("Model")
-                                    if position then
-                                      return child:GetPivot().Position
-                                    end
-                                  end
-                                else
-                                  position = child:IsA("Model")
-                                  if position then
-                                    return child:GetPivot().Position
-                                  end
-                                end
-
-                                return position
-                              end
-                            end
-
-                            return nil
-                          end
-                        end
-
-                        return nil
-                      end
-
-                      local GuideModule = require(game.ReplicatedStorage.GuideModule)
-
-                  if n10 then
-                    local npcList2 = GuideModule.Data.NPCList
-                    flag6 = false
-
-                    if npcList2 then
-                      local position = fn39(v22.Name)
-                      local character = LocalPlayer.Character
-                      if character then
-                        character = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-                      end
-                      position = position or (character and character.Position)
-                      local huge = math.huge
-                      local v23 = nil
-
-                      for k, v24 in pairs(npcList2) do
-                        if v24 and v24.Levels and table.find(v24.Levels, v22.LevelReq) then
-                          local cf
-                          if typeof(k) == "Instance" then
-                            if k:IsA("BasePart") then
-                              cf = k.CFrame
-                            elseif k:IsA("Model") then
-                              cf = k:GetPivot() or (k.PrimaryPart and k.PrimaryPart.CFrame) or (k:FindFirstChild("HumanoidRootPart") and k.HumanoidRootPart.CFrame)
                     end
                   end
-                  if cf then
-                    local dist = position and (cf.Position - position).Magnitude or 0
-                    if dist < huge then
-                      huge = dist
-                      v23 = cf
-                    end
-            end
-            end
-          end
-
-              if not v23 then
-                for _, v24 in ipairs(v19) do
-                  local pos2 = fn39(v24.Name) or (character and character.Position)
-                  for k, v25 in pairs(npcList2) do
-                    if v25 and v25.Levels and table.find(v25.Levels, v24.LevelReq) then
-                      local cf
-                      if typeof(k) == "Instance" then
-                        if k:IsA("BasePart") then
-                          cf = k.CFrame
-                        elseif k:IsA("Model") then
-                          cf = k:GetPivot() or (k.PrimaryPart and k.PrimaryPart.CFrame) or (k:FindFirstChild("HumanoidRootPart") and k.HumanoidRootPart.CFrame)
+                  return best or anchor
                 end
-              end
-              if cf then
-                local dist = pos2 and (cf.Position - pos2).Magnitude or 0
-                if dist < huge then
-                  huge = dist
-                  v23 = cf
+                function QuestController:RefreshQuest()
+                  local level=tonumber(GetLiveLevel())
+                  self.CurrentNpc,self.CurrentQuestId,self.Selected=nil,nil,nil
+                  self.CurrentQuests={} self.NextLookup=os.clock()+2
+                  if not level or level<1 then return end
+                  local team=LocalPlayer.Team and LocalPlayer.Team.Name or Config.Team
+                  local q=selectRepeatable(self.Quests,self.BlacklistedQuestIds,level,SeaIndex,team)
+                  if not q then resetCurrentQuest("no_route","Không có nhiệm vụ cấp "..level) return end
+                  self.CurrentNpc=findGiver(q)
+                  self.Selected,self.CurrentLevel,self.CurrentQuestId=q,q.index,q.id
+                  self.CurrentQuests=self.Quests[q.id]
+                  self.LastRefreshLevel=level
+                  ScriptStorage.PlayerData.Level=level
+                  ScriptStorage.Task.QuestDebug=q.id.." #"..q.index.." • "..q.mob
                 end
-            end
-          end
-        end
-          if v23 then break end
-        end
-      end
-
-      if v23 then
-        arg.CurrentNpc = v23
-        flag6 = true
-      end
-    end
-  end
-
-  if questNameOverrides then
-                        if questNameOverrides[v18] then
-                          local v23 = matchQuestTitle(questNameOverrides[v18])
-
-                          if v23 then
-                            arg.CurrentNpc = v23
-                            flag6 = true
-
-                            if flag6 then
-                              if arg.CurrentNpc then
-                                tbl11[str6] = arg.CurrentNpc
-                              end
-                            elseif tbl11[str6] then
-                              arg.CurrentNpc = tbl11[str6]
-                              flag6 = true
-                            end
-                          elseif flag6 then
-                            if flag6 then
-                              if arg.CurrentNpc then
-                                tbl11[str6] = arg.CurrentNpc
-                              end
-                            elseif tbl11[str6] then
-                              arg.CurrentNpc = tbl11[str6]
-                              flag6 = true
-                            end
-                          elseif v18 then
-                            local str7 = tostring(v18):gsub("SideQuest", ""):gsub("Quest", ""):gsub("(%d+)", " %1"):lower()
-                            local str8 = str7:gsub("%d+", "")
-                            local replicatedStorage = game.ReplicatedStorage
-                            local findFirstChild = replicatedStorage.FindFirstChild
-                            local tbl12 = {workspace:FindFirstChild("NPCs"), findFirstChild(replicatedStorage, "NPCs")}
-
-                            for _, v24 in ipairs(tbl12) do
-                              local exitTo6 = nil
-                              local str9
-
-                              if not v24 then
-                                continue
-                              end
-
-                              for _, child in ipairs(v24:GetChildren()) do
-                                str9 = child.Name:lower()
-
-                                if str9:find("quest") then
-                                  pos = str9:find(str7, 1, true)
-
-                                  if pos then
-                                    exitTo6 = 2
-                                    arg.CurrentNpc = (child:IsA("Model") and (child:GetPivot() or child.PrimaryPart and child.PrimaryPart.CFrame))
-                                      or (child:IsA("BasePart") and child.CFrame)
-                                    if arg.CurrentNpc then
-                                      flag6 = true
-                                      break
-                                    end
-                                  elseif str9:find(str8, 1, true) then
-                                    exitTo6 = 3
-                                    arg.CurrentNpc = (child:IsA("Model") and (child:GetPivot() or child.PrimaryPart and child.PrimaryPart.CFrame))
-                                      or (child:IsA("BasePart") and child.CFrame)
-                                    if arg.CurrentNpc then
-                                      flag6 = true
-                                      break
-                                    end
-                                  end
-                                else
-                                  pos = str9:find("giver")
-
-                                  if pos then
-                                    pos = str9:find(str7, 1, true)
-
-                                    if pos then
-                                      exitTo6 = 2
-                                      arg.CurrentNpc = (child:IsA("Model") and (child:GetPivot() or child.PrimaryPart and child.PrimaryPart.CFrame))
-                                        or (child:IsA("BasePart") and child.CFrame)
-                                      if arg.CurrentNpc then
-                                        flag6 = true
-                                        break
-                                      end
-                                    elseif str9:find(str8, 1, true) then
-                                      exitTo6 = 3
-                                      arg.CurrentNpc = (child:IsA("Model") and (child:GetPivot() or child.PrimaryPart and child.PrimaryPart.CFrame))
-                                        or (child:IsA("BasePart") and child.CFrame)
-                                      if arg.CurrentNpc then
-                                        flag6 = true
-                                        break
-                                      end
-                                    else
-                                      break
-                                    end
-                                  else
-                                    exitTo6 = 1
-                                  end
-                                end
-                              end
-
-                              if not flag6 then
-                                continue
-                              end
-                              break
-                            end
-
-                            if flag6 then
-                              if arg.CurrentNpc then
-                                tbl11[str6] = arg.CurrentNpc
-                              end
-                            elseif tbl11[str6] then
-                              arg.CurrentNpc = tbl11[str6]
-                              flag6 = true
-                            end
-                          elseif flag6 then
-                            if arg.CurrentNpc then
-                              tbl11[str6] = arg.CurrentNpc
-                            end
-                          elseif tbl11[str6] then
-                            arg.CurrentNpc = tbl11[str6]
-                            flag6 = true
-                          end
-                        else
-                          break
-                        end
-                      else
-                        break
-                      end
-
-                      local flag9 = not flag6
-
-                      if flag6 then
-                        if flag9 then
-                          for _, v23 in ipairs(v19) do
-                            local name4 = v23.Name
-
-                            if name4 then
-                              name4 = flag9:FindFirstChild(v23.Name)
-
-                              if name4 then
-                                if name4:IsA("BasePart") then
-                                  arg.CurrentNpc = name4.CFrame + Vector3.new(0, 35, 0)
-                                  flag6 = true
-                                  break
-                                end
-                              end
-                            end
-                          end
-                        end
-                      else
-                        flag9 = workspace:FindFirstChild("_WorldOrigin")
-
-                        if flag9 then
-                          flag9 = workspace._WorldOrigin:FindFirstChild("EnemySpawns")
-                          if flag9 then
-                            break
-                          end
-                        else
-                          break
-                        end
-                      end
-
-                      if flag6 then
-                        return
-                      end
-                      resetCurrentQuest("quest_npc_lastreq_nomatch", "[Quest.Refresh] NPCList≠LastReq " .. (tostring(levelReq) .. (" picked=" .. (tostring(v18) .. (" sub=" .. tostring(name3))))))
-                      return
-                    end
-
-                    return
-                  else
-                    if flag7 then
-                      if (os.clock() - now5) < 2 then
-                        task.wait(0.05)
-                        continue
-                      end
-                    end
-
-                    break
+                function QuestController:GetCurrentQuest()
+                  local level=tonumber(GetLiveLevel())
+                  if not level or level<1 then return end
+                  if self.LastRefreshLevel~=level or not self.CurrentNpc then
+                    if (self.Selected and self.LastRefreshLevel~=level) or os.clock()>=(self.NextLookup or 0) then self:RefreshQuest() end
                   end
-                end
-              end
-
-              QuestController.GetCurrentQuest = function(arg)
-                local v16 = GetLiveLevel()
-                ScriptStorage.PlayerData.Level = v16
-
-                if (not arg.CurrentQuests or not arg.LastRefreshLevel) or (math.abs(v16 - arg.LastRefreshLevel) >= 1) then
-                  pcall(function()
-                    arg:RefreshQuest()
-                  end)
-                end
-
-                if not arg.CurrentQuests or (#arg.CurrentQuests == 0) then
-                  return
-                end
-                local currentLevel = 1
-
-                for i, currentQuest in ipairs(arg.CurrentQuests) do
-                  if currentQuest and ((currentQuest.LevelReq or 0) <= v16) then
-                    currentLevel = i
-                  end
-                end
-
-                arg.CurrentLevel = currentLevel
-                local huge = math.huge
-                local str4 = "n/a"
-
-                for k, quest in pairs(QuestController.Quests) do
-                  if ((not QuestController.BlacklistedQuestIds[k] and quest[1]) and (v16 < quest[1].LevelReq)) and (quest[1].LevelReq < huge) then
-                    huge = quest[1].LevelReq
-                    str4 = k
-                  end
-                end
-
-                if ScriptStorage and ScriptStorage.Task then
-                  local nextLvl = ((huge ~= math.huge) and huge) or "Max"
-                  ScriptStorage.Task.QuestDebug = "Quest: " .. (tostring(arg.CurrentQuests[currentLevel].Name or "n/a") .. (" | Next: " .. (tostring(str4) .. (" | Picked: " .. (tostring(arg.CurrentQuestId or "n/a") .. (" (Lvl " .. (tostring(nextLvl) .. ")")))))))
-                end
-
-                for monName in pairs(arg.CurrentQuests[currentLevel].Task) do
-                  return monName, arg.CurrentNpc, arg.CurrentQuestId, currentLevel, arg.CurrentQuests[currentLevel].Name
+                  local q=self.Selected
+                  if q and self.LastRefreshLevel==level then return q.mob,self.CurrentNpc,q.id,q.index,q.title end
                 end
               end
 
@@ -4629,7 +4199,9 @@ if true then
                 return questAllowMap[tostring(arg.CurrentQuestId)] == true
               end
 
-              QuestController.MarkAsCompleted = function()
+              QuestController.MarkAsCompleted = function(self)
+                self.LastRefreshLevel = nil
+                self.NextLookup = 0
               end
 
               QuestController.AbandonQuest = function()
@@ -4640,7 +4212,9 @@ if true then
               end
 
               local function normalizeQuestTarget(name)
-                local normalized = tostring(name or ""):lower()
+                local normalized = tostring(name or ""):gsub("<[^>]+>", ""):lower()
+                normalized = normalized:gsub("^%s*defeat%s+", ""):gsub("^%d+%s+", "")
+                normalized = normalized:gsub("%s*%[%s*[Ll]v[^%]]*%]", ""):gsub("%s*%d+%s*/%s*%d+%s*$", "")
                 normalized = normalized:gsub("%s*%b()", "")
                 normalized = normalized:gsub("military%s+", "mil. ")
                 normalized = normalized:gsub("%s+", " "):gsub("^%s*(.-)%s*$", "%1")
@@ -4671,7 +4245,7 @@ if true then
                   local ok, guide = pcall(require, guideData)
                   local questData = ok and guide and guide.Data and guide.Data.QuestData
                   local info = questData and questData.Info
-                  if info and info.Task then
+                  if info and type(info.Task)=="table" then
                     for mobName in pairs(info.Task) do
                       return tostring(mobName):gsub("Military ", "Mil. "), tostring(info.CustomTitle or info.Name or "")
                     end
@@ -4689,7 +4263,7 @@ if true then
                 local safeArea = hud and hud:FindFirstChild("CoreSafeArea")
                 local questWindow = safeArea and safeArea:FindFirstChild("QuestWindow")
                 local title1 = questWindow and questWindow:FindFirstChild("Title_1")
-                if title1 and title1.Visible and title1.Text and title1.Text ~= "" then
+                if questWindow and questWindow.Visible and title1 and title1.Visible and title1.Text and title1.Text ~= "" then
                   local rawTitle = tostring(title1.Text)
                   local targetText = rawTitle:match("[Dd]efeat%s*%d*%s*(.-)%s*%b()")
                     or rawTitle:match("[Dd]efeat%s*(.-)$")
@@ -4702,7 +4276,7 @@ if true then
 
                 -- 2. Check TrackedQuestFrame.
                 local trackedQuestFrame = playerGui:FindFirstChild("TrackedQuestFrame")
-                if trackedQuestFrame and trackedQuestFrame.Enabled and trackedQuestFrame:FindFirstChild("Frame") and trackedQuestFrame.Frame.Visible then
+                if trackedQuestFrame and ((trackedQuestFrame:IsA("ScreenGui") and trackedQuestFrame.Enabled) or (trackedQuestFrame:IsA("GuiObject") and trackedQuestFrame.Visible)) and trackedQuestFrame:FindFirstChild("Frame") and trackedQuestFrame.Frame.Visible then
                   local frame = trackedQuestFrame.Frame
                   local headerContainer = frame:FindFirstChild("header")
                   local headerLabel = headerContainer and headerContainer:FindFirstChild("textLabel")
@@ -4737,6 +4311,7 @@ if true then
                     local titleText = title and title.Text
                     if titleText and titleText ~= "" and titleText ~= "QUEST" then
                       local mobName = titleText:gsub("%s*[Dd]efeat%s*(%d*)%s*(.-)%s*%b()", "%2")
+                      if mobName == titleText then mobName = titleText:match("[Dd]efeat%s*%d*%s*(.+)$") end
                       if mobName and mobName ~= "" and mobName ~= titleText then
                         local formattedName = string.gsub(mobName, "Military ", "Mil. ")
                         return formattedName, titleText
@@ -8449,7 +8024,8 @@ if true then
                     end
                   end
 
-                  local mobAttackDuration = 0
+                  local yieldAt = os.clock()+6
+                local mobAttackDuration = 0
                   local mobStuckCounter = 0
 
                   while true do
@@ -8457,7 +8033,14 @@ if true then
                       return
                     end
 
-                    if stopCondition and stopCondition() then
+                    if CurrentTask=="LevelFarm" and os.clock()>=yieldAt then
+  CombatController.ReleaseGrab(currentEnemy)
+  for _,mob in ipairs((bringSession and bringSession.Mobs) or {}) do CombatController.ReleaseGrab(mob) end
+  TweenController.Hovering=false
+  TweenController.HoverCFrame=nil
+  return
+end
+if stopCondition and stopCondition() then
                       return
                     end
 
@@ -8484,7 +8067,7 @@ if true then
                       return
                     end
 
-                    if options.CheckQuest and not GetCurrentClaimQuest() then
+                    if options.CheckQuest and not questTargetMatches(GetCurrentClaimQuest(), firstMob) then
                       CombatController.ReleaseGrab(currentEnemy)
                       if bringSession and bringSession.Mobs then
                         for _, mob in ipairs(bringSession.Mobs) do
@@ -8502,7 +8085,7 @@ if true then
                     if not enemyHumanoid or enemyHumanoid.Health <= 0 then
                       CombatController.ReleaseGrab(currentEnemy)
 
-                      if options.CheckQuest and not GetCurrentClaimQuest() then
+                      if options.CheckQuest and not questTargetMatches(GetCurrentClaimQuest(), firstMob) then
                         if bringSession and bringSession.Mobs then
                           for _, mob in ipairs(bringSession.Mobs) do
                             CombatController.ReleaseGrab(mob)
@@ -8582,7 +8165,14 @@ if true then
                       local tweenStartTime = os.clock()
 
                       while CaculateDistance(hoverTargetCFrame) > 150 and (os.clock() - tweenStartTime) < tweenTimeout do
-                        if stopCondition and stopCondition() then
+                        if CurrentTask=="LevelFarm" and os.clock()>=yieldAt then
+  CombatController.ReleaseGrab(currentEnemy)
+  for _,mob in ipairs((bringSession and bringSession.Mobs) or {}) do CombatController.ReleaseGrab(mob) end
+  TweenController.Hovering=false
+  TweenController.HoverCFrame=nil
+  return
+end
+if stopCondition and stopCondition() then
                           return
                         end
 
@@ -8670,7 +8260,7 @@ if true then
                             currentEnemy:SetAttribute("IgnoreGrab", true)
                             currentEnemy:SetAttribute("FailureCount", (currentEnemy:GetAttribute("FailureCount") or 0) + 1)
 
-                            while true do
+                            for _=1,15 do
                               if CaculateDistance(currentEnemy.HumanoidRootPart.CFrame, oldPosition) <= 6 then
                                 task.wait()
                                 return
@@ -8819,14 +8409,14 @@ if true then
           do
 
             setmetatable(FunctionsHandler, {__index = function(arg, arg2)
-              QueryResult = rawget(arg, arg2)
+              local QueryResult = rawget(arg, arg2)
               if QueryResult then
                 return QueryResult
               end
 
               return {Register = function(arg3)
                 if arg3 ~= false then
-                  Result = {CacheListener = {}, RealCache = {}, Methods = {}, Constants = {}, Events = {}, Initalized = true}
+                  local Result = {CacheListener = {}, RealCache = {}, Methods = {}, Constants = {}, Events = {}, Initalized = true}
 
                   Result.RegisterMethod = function(arg4, arg5, arg6)
                     arg4.Methods[arg5] = {Name = arg5, Callback = arg6, Call = function(arg7, ...)
@@ -9387,15 +8977,14 @@ if true then
 
                 if GodHumanFlag then
                   local function fn35()
-                    getgenv()["     mphm >< <3"] = {}
-
-                    for k, v15 in pairs(GodhumanMaterials) do
-                      if (ScriptStorage.Backpack[k] or {Count = 0}).Count < v15[1] then
-                        getgenv()["     mphm >< <3"] = {k, v15}
+                    for pass=1,2 do
+                      for _,name in ipairs({"Fish Tail","Dragon Scale","Magma Ore","Mystic Droplet"}) do
+                        local goal=GodhumanMaterials[name]
+                        if goal and (pass==2 or goal[2]==SeaIndex) and (tonumber((ScriptStorage.Backpack[name] or {}).Count) or 0)<goal[1] then
+                          return name,goal
+                        end
                       end
                     end
-
-                    return unpack(getgenv()["     mphm >< <3"])
                   end
 
                   local v15, v16 = fn35()
@@ -9411,19 +9000,15 @@ if true then
                     local v17
 
                     if v16[4][3] <= level then
-                      local v18, v19 = GetCurrentClaimQuest()
-
-                      if v18 then
-                        if not string.find(v19, v16[3][1]) then
-                          if not string.find(v19, v16[3][2]) then
-                            QuestController.AbandonQuest()
-                            v17 = v16[3]
-                            CombatController.Attack(v17, nil, nil, nil, {AllowBring = true})
+                      local active = GetCurrentClaimQuest()
+                      if active then
+                        for _,mob in ipairs(v16[3]) do
+                          if questTargetMatches(active,mob) then
+                            CombatController.Attack(mob,nil,nil,nil,{AllowBring=true,CheckQuest=true})
                             return
                           end
                         end
-
-                        CombatController.Attack(v16[3], nil, nil, nil, {AllowBring = true})
+                        QuestController.AbandonQuest()
                         return
                       end
 
@@ -9465,7 +9050,7 @@ if true then
                             return
                           end
                         else
-                          Report("NPC HauntedQuest2 not found")
+                          Report("NPC missing: "..tostring(v16[4][4]))
                         end
 
                         task.wait(1)
@@ -9474,7 +9059,7 @@ if true then
                         return
                       end
 
-                      Report("NPC HauntedQuest2 not found")
+                      Report("NPC missing: "..tostring(v16[4][4]))
                       task.wait(1)
                       QuestController.StartQuest(v16[4][1], v16[4][2])
                       task.wait(0.5)
@@ -9509,18 +9094,14 @@ if true then
                         end
                       end
                     else
-                      local map = Services.Workspace:FindFirstChild("Map")
-                      local iceCastle = map and map:FindFirstChild("IceCastle")
-                      local hall = iceCastle and iceCastle:FindFirstChild("Hall")
-                      local libraryDoor = hall and hall:FindFirstChild("LibraryDoor")
-                      local thirdSeaDoorOpen = libraryDoor and libraryDoor:FindFirstChild("PhoeyuDoor") ~= nil
-
-                      if currentSeaQuestlineComplete and not thirdSeaDoorOpen then
+                      -- Library Key chỉ phục vụ Death Step. Tiến độ Zou quyết định việc sang biển 3.
+                      if currentSeaQuestlineComplete and Remotes.CommF_:InvokeServer("ZQuestProgress","Check")==1 then
                         Remotes.CommF_:InvokeServer("TravelZou")
-                        SetTask("MainTask", "Sea Travel | Teleporting to Third Sea")
+                        SetTask("MainTask","Sea Travel | Teleporting to Third Sea")
                       end
-                    end
-                  elseif level >= 700 then
+                      end
+
+                      elseif level >= 700 then
                     if SeaIndex == 1 and currentSeaQuestlineComplete then
                       SetTask("MainTask", "Sea Travel | Teleporting to Second Sea")
                       Remotes.CommF_:InvokeServer("TravelDressrosa")
@@ -12192,66 +11773,38 @@ if true then
             end)
           end
 
-          FunctionsHandler.SecondSeaPuzzle:RegisterMethod("Refresh", function()
-            if ScriptStorage.PlayerData.Level < 700 then
-              return
-            end
-
-            if SeaIndex ~= 1 then
-              return
-            end
-
-            if FunctionsHandler.SecondSeaPuzzle:Get("IsCompleted") then
-              return
-            end
-            local response = Remotes.CommF_:InvokeServer("DressrosaQuestProgress")
-
-            if response.TalkedDetective then
-              if response.KilledIceBoss then
-                FunctionsHandler.SecondSeaPuzzle:Set("IsCompleted", true)
-              else
-                Result = 2
+          do
+            local nextCheck=0
+            FunctionsHandler.SecondSeaPuzzle:RegisterMethod("Refresh",function()
+              if SeaIndex~=1 or ScriptStorage.PlayerData.Level<700 or os.clock()<nextCheck then return end
+              nextCheck=os.clock()+4
+              local response=Remotes.CommF_:InvokeServer("DressrosaQuestProgress")
+              if type(response)=="table" then
+                if response.KilledIceBoss then return "travel" end
+                return response.TalkedDetective and "ice" or "detective"
               end
-            else
-              Result = 1
-            end
-
-            FunctionsHandler.SecondSeaPuzzle:Set("CurrentProgressLevel", Result)
-            FunctionsHandler.SecondSeaPuzzle:Set("LastestRefreshSenque", os.time())
-            return Result
-          end)
-
-          FunctionsHandler.SecondSeaPuzzle:RegisterMethod("Start", function()
-            local CurrentProgressLevel = FunctionsHandler.SecondSeaPuzzle:Get("CurrentProgressLevel")
-            FunctionsHandler.SecondSeaPuzzle:Get("LastestRefreshSenque")
-            FunctionsHandler.SecondSeaPuzzle:Set("CurrentProgressLevel", nil)
-
-            if CurrentProgressLevel then
-              if CurrentProgressLevel ~= 1 then
-                if CurrentProgressLevel ~= 2 then
-                  return
-                end
-                Remotes.CommF_:InvokeServer("DressrosaQuestProgress", "Detective")
-                Remotes.CommF_:InvokeServer("DressrosaQuestProgress", "Detective")
-                task.wait(1)
-                Remotes.CommF_:InvokeServer("DressrosaQuestProgress", "UseKey")
-                SetTask("MainTask", "Auto Second Sea - Defeating Ice Admiral")
-                CombatController.Attack("Ice Admiral")
+              if Remotes.CommF_:InvokeServer("DressrosaQuestProgress","Dressrosa")==0 then return "travel" end
+              local map=workspace:FindFirstChild("Map")
+              local ice=map and map:FindFirstChild("Ice")
+              local door=ice and ice:FindFirstChild("Door")
+              if ScriptStorage.Tools.Key or (door and not door.CanCollide) then return "ice" end
+              return "detective"
+            end)
+            FunctionsHandler.SecondSeaPuzzle:RegisterMethod("Start",function(step)
+              if step=="travel" then
+                SetTask("MainTask","Sea 2 • TravelDressrosa")
+                nextCheck=os.clock()+12
                 Remotes.CommF_:InvokeServer("TravelDressrosa")
-                return
+              elseif step=="detective" then
+                SetTask("MainTask","Sea 2 • Detective")
+                Remotes.CommF_:InvokeServer("DressrosaQuestProgress","Detective")
+              elseif step=="ice" then
+                SetTask("MainTask","Sea 2 • Ice Admiral")
+                Remotes.CommF_:InvokeServer("DressrosaQuestProgress","UseKey")
+                CombatController.Attack("Ice Admiral")
               end
-
-              SetTask("MainTask", "Auto Second Sea - Talk To Detective")
-              Remotes.CommF_:InvokeServer("DressrosaQuestProgress", "Detective")
-              Remotes.CommF_:InvokeServer("DressrosaQuestProgress", "Detective")
-              task.wait(1)
-              Remotes.CommF_:InvokeServer("DressrosaQuestProgress", "UseKey")
-              return
-            end
-
-            FunctionsHandler.SecondSeaPuzzle.Methods.Refresh:Call()
-            return FunctionsHandler.SecondSeaPuzzle.Methods.Start:Call()
-          end)
+            end)
+          end
 
           FunctionsHandler.ColosseumPuzzle:RegisterMethod("Refresh", function()
             if SeaIndex ~= 2 then
@@ -14507,86 +14060,54 @@ if true then
             return false
           end
 
-          local function isDropAlreadyOwned(drop)
-            local name = tostring(drop)
-            local normalizedName = name:gsub(" Fruit$", "")
-            local fruitId = FruitNameToId and FruitNameToId(name)
-            local backpack = ScriptStorage.Backpack or {}
-            return backpack[name] ~= nil
-              or backpack[normalizedName] ~= nil
-              or (fruitId and backpack[fruitId] ~= nil)
+          local function storePickedFruit(item)
+  if not item or not item:IsA("Tool") then return end
+  local backpack=LocalPlayer:FindFirstChild("Backpack")
+  if not item.Parent or (item.Parent~=backpack and item.Parent~=LocalPlayer.Character) then return end
+  local id=item:GetAttribute("OriginalName")
+  if type(id)~="string" or id=="" or table.find(ScriptStorage.IgnoreStoreFruits,id) then return end
+  local ok,why=pcall(function() Remotes.CommF_:InvokeServer("StoreFruit",id,item) end)
+  if not ok then Report("[Fruit] "..tostring(why)) end
+  task.delay(1,function() if not _G.Stop then pcall(RefreshInventory) end end)
+end
+local function isDropAlreadyOwned(drop)
+            local name=drop.Name
+            local id=drop:GetAttribute("OriginalName") or FruitNameToId(name)
+            local bag=ScriptStorage.Backpack or {}
+            return bag[name]~=nil or bag[(name:gsub(" Fruit$",""))]~=nil or (id~=nil and bag[id]~=nil)
           end
-
-          FunctionsHandler.CollectDrops:RegisterMethod("Refresh", function()
-            if ShouldPreemptForMeleeBuy then
-              if ShouldPreemptForMeleeBuy() then
-                return
-              end
+          local function dropDistance(item,level,position)
+            if not item or item.Parent~=workspace or not item.Name:find("Fruit",1,true)
+              or PlayersService:FindFirstChild(item.Name) or isDropIgnored(item) or isDropAlreadyOwned(item) then return end
+            if not (item:IsA("Tool") or item:IsA("BasePart") or item:IsA("Model")) then return end
+            if not item:IsA("Tool") and not item.Name:match(" Fruit$") and not item:GetAttribute("OriginalName") then return end
+            local cf=getDropCFrame(item)
+            if not cf or (level<1000 and isSubmergedPos(cf.Position)) then return end
+            local d=(position-cf.Position).Magnitude
+            if d<250000 then return d end
+          end
+          FunctionsHandler.CollectDrops:RegisterMethod("Refresh",function()
+            local handler=FunctionsHandler.CollectDrops
+            local current=handler:Get("CurrentProgressLevel")
+            local root=LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            if not root or (ShouldPreemptForMeleeBuy and ShouldPreemptForMeleeBuy()) then return end
+            local level=tonumber(ScriptStorage.PlayerData.Level) or 0
+            if current and dropDistance(current,level,root.Position) then return current end
+            if current then
+              dropAttempts[current]=nil
+              storePickedFruit(current)
+              handler:Set("CurrentProgressLevel",nil)
+              if CurrentTask=="CollectDrops" then TweenController.Stop(false) CurrentTask=nil end
             end
-
-            if FunctionsHandler.RaidController then
-              if FunctionsHandler.RaidController.Initalized then
-                if FunctionsHandler.RaidController.Methods.IsLocked then
-                  if FunctionsHandler.RaidController.Methods.IsLocked:Call() then
-                    FunctionsHandler.CollectDrops:Set("CurrentProgressLevel", nil)
-                    return
-                  end
-                end
-              end
+            if os.clock()<(handler.NextScan or 0) then return end
+            handler.NextScan=os.clock()+1
+            local closest,best=nil,math.huge
+            for _,item in ipairs(workspace:GetChildren()) do
+              local d=dropDistance(item,level,root.Position)
+              if d and d<best then closest,best=item,d end
             end
-
-            local n5 = tonumber(ScriptStorage.PlayerData.Level) or 0
-            local CurrentProgressLevel = FunctionsHandler.CollectDrops:Get("CurrentProgressLevel")
-
-            if CurrentProgressLevel then
-              if not isDropIgnored(CurrentProgressLevel) and CurrentProgressLevel.Parent == workspace then
-                if CurrentProgressLevel:FindFirstChild("Handle") then
-                  if n5 >= 1000 then
-                    return CurrentProgressLevel
-                  end
-
-                  local dropCFrame = getDropCFrame(CurrentProgressLevel)
-                  if dropCFrame and not isSubmergedPos(dropCFrame.Position) then
-                    return CurrentProgressLevel
-                  end
-                end
-              end
-            end
-            FunctionsHandler.CollectDrops:Set("CurrentProgressLevel", nil)
-
-            local tbl = {}
-
-            for k in pairs(FruitList or {}) do
-              tbl[FruitIdToName(k)] = k
-            end
-
-            for _, v15 in workspace:GetChildren() do
-                if string.find(v15.Name, "Fruit") and not isDropIgnored(v15) then
-                if not PlayersService:FindFirstChild(v15.Name) then
-                  if v15:FindFirstChild("Handle") then
-                    if not tbl[tostring(v15)] then
-                      if not isDropAlreadyOwned(v15) then
-                        if n5 >= 1000 then
-                          FunctionsHandler.CollectDrops:Set("CurrentProgressLevel", v15)
-                          return v15
-                        end
-
-                        local dropCFrame = getDropCFrame(v15)
-                        if dropCFrame and not isSubmergedPos(dropCFrame.Position) then
-                          FunctionsHandler.CollectDrops:Set("CurrentProgressLevel", v15)
-                          return v15
-                        end
-                        continue
-                      end
-
-                      continue
-                    end
-
-                    continue
-                  end
-                end
-              end
-            end
+            handler:Set("CurrentProgressLevel",closest)
+            return closest
           end)
 
           FunctionsHandler.CollectDrops:RegisterMethod("Start", function()
@@ -14611,6 +14132,7 @@ if true then
 
             local function resumeAfterCollect(drop)
               if drop then
+                storePickedFruit(drop)
                 ignoredDrops[drop] = os.clock() + Config.DropRetrySeconds
                 dropAttempts[drop] = nil
               end
@@ -14633,7 +14155,7 @@ if true then
                 resumeAfterCollect(CurrentProgressLevel)
                 return
               end
-              local handle = CurrentProgressLevel:FindFirstChild("Handle")
+              local handle = CurrentProgressLevel:FindFirstChild("Handle", true) or CurrentProgressLevel:IsA("BasePart") or CurrentProgressLevel:IsA("Model")
               if handle then
                 local modelCFrame = getDropCFrame(CurrentProgressLevel)
                 if not modelCFrame then
@@ -15626,6 +15148,8 @@ if true then
             if ScriptStorage.PlayerData.Level < 1100 then
               return
             end
+            if os.clock()<(FunctionsHandler.Trevor.NextCheck or 0) then return end
+            FunctionsHandler.Trevor.NextCheck=os.clock()+10
             local v15 = FunctionsHandler.Trevor.Methods.GetFruit:Call()
 
             if v15 then
@@ -15649,8 +15173,9 @@ if true then
 
           FunctionsHandler.Trevor:RegisterMethod("Start", function()
             local Fruit = FunctionsHandler.Trevor:Get("Fruit")
+            if not Fruit or not Config.AllowTrevorFruit then return end
             FunctionsHandler.Trevor:Set("Fruit", nil)
-            table.insert(ScriptStorage.IgnoreStoreFruits, Fruit.Name)
+            if not table.find(ScriptStorage.IgnoreStoreFruits,Fruit.Name) then table.insert(ScriptStorage.IgnoreStoreFruits, Fruit.Name) end
             Remotes.CommF_:InvokeServer("LoadFruit", Fruit.Name)
             task.wait()
             FunctionsHandler.LocalPlayerController.Methods.EquipTool:Call(FruitIdToName(Fruit.Name))
@@ -15658,58 +15183,57 @@ if true then
             Remotes.CommF_:InvokeServer("TalkTrevor", "2")
             Remotes.CommF_:InvokeServer("TalkTrevor", "3")
             task.wait(1)
-            FunctionsHandler.Trevor:Set("IsCompleted", true)
+            FunctionsHandler.Trevor:Set("IsCompleted", Remotes.CommF_:InvokeServer("TalkTrevor", "1")==0)
+            pcall(RefreshInventory)
           end)
 
-          FunctionsHandler.ThirdSeaPuzzle:RegisterMethod("Refresh", function()
-            if ScriptStorage.PlayerData.Level < 1500 then
-              return
-            end
-
-            if SeaIndex ~= 2 then
-              return
-            end
-
-            if nil == FunctionsHandler.ThirdSeaPuzzle:Get("State") then
-              ZQuestProgress = Remotes.CommF_:InvokeServer("ZQuestProgress", "Check")
-              FunctionsHandler.ThirdSeaPuzzle:Set("State", ZQuestProgress == 0)
-            end
-
-            return FunctionsHandler.ThirdSeaPuzzle:Get("State")
-          end)
-
-          FunctionsHandler.ThirdSeaPuzzle:RegisterMethod("Start", function()
-            if FunctionsHandler.ThirdSeaPuzzle:Get("State") then
-              repeat
-                task.wait(1)
-                Remotes.CommF_:InvokeServer("ZQuestProgress", "Begin")
-              until CaculateDistance(Vector3.new(0, 0, 0)) > 20000
-
-              task.spawn(function()
-                task.wait(30)
-                LocalPlayer:Kick()
-              end)
-
-              while task.wait() do
-                CombatController.Attack("rip_indra")
+          do
+            local nextCheck, nextBegin, nextTravel=0,0,0
+            FunctionsHandler.ThirdSeaPuzzle:RegisterMethod("Refresh",function()
+              if SeaIndex~=2 or ScriptStorage.PlayerData.Level<1500 or os.clock()<nextCheck then return end
+              nextCheck=os.clock()+2
+              local z=Remotes.CommF_:InvokeServer("ZQuestProgress","Check")
+              if z==1 and os.clock()>=nextTravel then return "travel" end
+              if z==0 then
+                local enemies=workspace:FindFirstChild("Enemies")
+                local boss=enemies and enemies:FindFirstChild("rip_indra")
+                local health=boss and boss:FindFirstChildOfClass("Humanoid")
+                if health and health.Health>0 then return "fight" end
+                if os.clock()>=nextBegin then return "begin" end
+                return "wait"
               end
-            end
-          end)
+            end)
+            FunctionsHandler.ThirdSeaPuzzle:RegisterMethod("Start",function(step)
+              if step=="travel" then
+                nextTravel=os.clock()+12
+                SetTask("MainTask","Sea 3 • Zou")
+                if Remotes.CommF_:InvokeServer("ZQuestProgress","Zou")==0 then Remotes.CommF_:InvokeServer("TravelZou") end
+              elseif step=="begin" then
+                nextBegin=os.clock()+12
+                SetTask("MainTask","Sea 3 • King Red Head")
+                Remotes.CommF_:InvokeServer("ZQuestProgress","Begin")
+              elseif step=="fight" then
+                local deadline=os.clock()+15
+                SetTask("MainTask","Sea 3 • rip_indra")
+                CombatController.Attack("rip_indra",nil,nil,nil,{StopCondition=function() return os.clock()>=deadline end})
+              else
+                SetTask("MainTask","Sea 3 • Chờ rip_indra")
+              end
+            end)
+          end
 
           FunctionsHandler.Yama:RegisterMethod("Refresh", function()
-            if SeaIndex ~= 3 then
-              return
-            end
-
+            if SeaIndex ~= 3 then return end
             if ScriptStorage.Backpack.Yama then
               return
             end
 
-            if not FunctionsHandler.Yama:Get("EliteCount") then
+            if os.clock()>=(FunctionsHandler.Yama.NextCheck or 0) then
+              FunctionsHandler.Yama.NextCheck=os.clock()+30
               FunctionsHandler.Yama:Set("EliteCount", Remotes.CommF_:InvokeServer("EliteHunter", "Progress"))
             end
 
-            if FunctionsHandler.Yama:Get("EliteCount") >= 30 then
+            if (tonumber(FunctionsHandler.Yama:Get("EliteCount")) or 0) >= 30 then
               return true
             end
           end)
@@ -16185,8 +15709,12 @@ if true then
             if SeaIndex ~= 3 then
               return
             end
-            TushitaProgress = TushitaProgress or Remotes.CommF_:InvokeServer("TushitaProgress")
+            if os.clock()>=(FunctionsHandler.Tushita.NextCheck or 0) then
+              FunctionsHandler.Tushita.NextCheck=os.clock()+10
+              TushitaProgress=Remotes.CommF_:InvokeServer("TushitaProgress")
+            end
 
+            if type(TushitaProgress)~="table" then TushitaProgress=nil return end
             if TushitaProgress.OpenedDoor then
               if ScriptStorage.Enemies.Longma then
                 TushitaProgress = nil
@@ -16208,6 +15736,7 @@ if true then
             end
 
             if ScriptStorage.Tools["Holy Torch"] then
+              FunctionsHandler.LocalPlayerController.Methods.EquipTool:Call("Holy Torch")
               local map = workspace:FindFirstChild("Map")
               local turtle = map and map:FindFirstChild("Turtle")
               local questTorches = turtle and turtle:FindFirstChild("QuestTorches")
@@ -16800,11 +16329,14 @@ if true then
 
             local v15 = nil
 
+            local connected, reason = pcall(function()
             v15 = hookfunction(require(game.ReplicatedStorage.Notification).new, function(arg, arg2)
               local v16 = tostring(tostring(arg or "") .. tostring(arg2 or ""))
-              getgenv().NotificationCallBack(v16)
+              task.defer(notificationCallBack,v16)
               return v15(arg, arg2)
             end)
+            end)
+            if not connected then Report("Notifications unavailable: "..tostring(reason)) end
 
             IfTableHaveIndex = function(tbl)
               return (type(tbl) == "table") and (next(tbl) ~= nil)
@@ -17378,6 +16910,10 @@ if true then
               end, debug.traceback)
 
               if ok then
+                if arg=="Yama" or arg=="Tushita" then
+                  taskRetryAt[arg]=os.clock()+15
+                  pcall(RefreshInventory)
+                end
                 return true
               end
               taskRetryAt[arg] = os.clock() + Config.TaskFailureRetrySeconds
@@ -17388,10 +16924,13 @@ if true then
             end
 
             local function refreshTask(name)
+              if name=="Trevor" and (SeaIndex~=2 or not Config.AllowTrevorFruit) then return end
+
               if os.clock() < (taskRetryAt[name] or 0) then
                 return nil
               end
               local handler = rawget(FunctionsHandler, name)
+              if Config[name] == false then return nil end
               if not handler or not handler.Initalized then
                 return nil
               end
@@ -17413,6 +16952,14 @@ if true then
             local function selectTask()
               if _G.Stop then
                 return
+              end
+              local liveLevel = tonumber(GetLiveLevel())
+              if not liveLevel or liveLevel < 1 then return end
+              ScriptStorage.PlayerData.Level = liveLevel
+              local replicatedLimit = tonumber(LocalPlayer:GetAttribute("LevelCap"))
+              MaxLevel = (replicatedLimit and replicatedLimit>=liveLevel and replicatedLimit<math.huge) and replicatedLimit or Config.MaxLevel
+              if liveLevel==MaxLevel and MaxLevel<Config.MaxLevel and LocalPlayer:GetAttribute("CompletedMap")~=true then
+                SetTask("SideTask","LevelCap "..MaxLevel.." • kiểm tra Secret Quest / World Teleporter")
               end
               local flag8 = (SeaIndex ~= 1) and CombatController.IsRaidActive()
               local raidController = FunctionsHandler.RaidController
@@ -17908,7 +17455,7 @@ if true then
               pcall(RefreshTasksData)
             end)
 
-            while task.wait(0.25) do
+            while not _G.Stop and task.wait(0.25) do
               if Config.HopWhenIdle then
                 if (os.time() - lastIdleTick) > 180 then
                   SetTask("MainTask", "Rejoining due idle in 3 min")
