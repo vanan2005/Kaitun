@@ -1,4 +1,9 @@
 -- +dsc thienhuynhngoc+
+local runningAndepzai = getgenv().Andepzai
+if runningAndepzai and runningAndepzai.executed and runningAndepzai.JobId == game.JobId then
+  warn("[Andepzai Hub] Already running in this server. Rejoin before loading an updated build.")
+  return
+end
 getgenv().Key = "NO_KEY_NEEDED"
 getgenv().__ANDEPZAI_SCRIPT_ROUTE = "kaigod"
 Config = {
@@ -14,6 +19,9 @@ Config = {
     SelectStats = {Melee = true, Defense = true, Sword = true, Gun = true, ["Demon Fruit"] = true},
     -- Provenance: RealKid artifact Stats Value default.
     StatPointBatch = 1,
+    TaskFailureRetrySeconds = 3,
+    DropAttemptTimeoutSeconds = 90,
+    DropRetrySeconds = 60,
     FastTween = true,
     AutoHop = false,
     HopWhenIdle = false,
@@ -838,10 +846,11 @@ if true then
           local tbl6 = {}
 
           local function reportOnce(arg)
-            if tbl6[arg] then
+            local nowClock = os.clock()
+            if nowClock < (tbl6[arg] or 0) then
               return
             end
-            tbl6[arg] = true
+            tbl6[arg] = nowClock + (tonumber(Config.TaskFailureRetrySeconds) or 3)
             warn(arg)
           end
 
@@ -1819,6 +1828,7 @@ if true then
           local function startKaitunBot()
             local lastIdleTick, runtimeUI, fn22, ItemReplicationService, fn23, submergedWaitTick, canUseBypass, checkBypassCond, getBypassSpawn, v15
             local cframe, n4, cframe2, questAllowMap, questNameOverrides, normQuestName, matchQuestTitle, stripQuestSpaces, resetCurrentQuest, QuestController
+            local safeInstanceCFrame, questTargetMatches, stopTween, ensureCombatHaki
 
             do
               _G.Stop = false
@@ -2388,19 +2398,25 @@ if true then
                 local data = LocalPlayer:FindFirstChild("Data")
                 local points = data and data:FindFirstChild("Points")
                 local stats = data and data:FindFirstChild("Stats")
+                local available = points and tonumber(points.Value)
                 local amount = tonumber(Config.StatPointBatch) or 1
+                if amount ~= amount or amount == math.huge or amount == -math.huge then
+                  amount = 1
+                end
+                amount = math.max(1, math.floor(amount))
 
-                if not stats or not points or tonumber(points.Value) <= 0 then
-                  return
+                if not stats or not available or available <= 0 then
+                  return false
                 end
 
-                if not Config.SelectStats[statName] or not stats:FindFirstChild(statName) then
-                  return
+                if not (Config.SelectStats or {})[statName] or not stats:FindFirstChild(statName) then
+                  return false
                 end
 
-                pcall(function()
-                  Remotes.CommF_:InvokeServer("AddPoint", statName, amount)
+                local ok = pcall(function()
+                  Remotes.CommF_:InvokeServer("AddPoint", statName, math.min(amount, available))
                 end)
+                return ok
               end
 
               GetLiveLevel = function()
@@ -3625,7 +3641,7 @@ if true then
                 return 0
               end
 
-              local function safeInstanceCFrame(instance)
+              safeInstanceCFrame = function(instance)
                 if not instance or typeof(instance) ~= "Instance" then
                   return nil
                 end
@@ -4140,16 +4156,15 @@ if true then
                     for k, v20 in pairs(QuestController.Quests) do
                     if not QuestController.BlacklistedQuestIds[k] and v20[1] and v20[1].LevelReq <= level then
                       if n9 < v20[1].LevelReq and fn38(v20) then
-                        if level < 1500 or SeaIndex ~= 2 or k ~= "ForgottenQuest" then
                           n9 = v20[1].LevelReq
                           v18 = k
                           v19 = v20
-                        end
                       end
                     end
                   end
 
                   if v19 then
+                      v19 = table.clone(v19)
                       local n10 = #v19
                       local v20 = v19[n10]
 
@@ -4164,6 +4179,10 @@ if true then
                         end
                       end
 
+                      if #v19 == 0 then
+                        resetCurrentQuest("quest_family_empty", "[Quest.Refresh] no repeatable quest in " .. tostring(v18))
+                        return
+                      end
                       arg.CurrentQuestId = v18
                       arg.CurrentQuests = v19
                       arg.LastRefreshLevel = level
@@ -4628,7 +4647,7 @@ if true then
                 return normalized
               end
 
-              local function questTargetMatches(currentTarget, expectedTarget)
+              questTargetMatches = function(currentTarget, expectedTarget)
                 local current = normalizeQuestTarget(currentTarget)
                 local expected = normalizeQuestTarget(expectedTarget)
                 if current == "" or expected == "" then
@@ -4732,12 +4751,9 @@ if true then
               QuestController.GetCurrentClaimQuest = getCurrentClaimQuest
 
               local function getExpectedQuestTarget(questId, questIndex)
-                if QuestController.CurrentQuestId ~= questId then
-                  return nil
-                end
-
-                local index = tonumber(questIndex) or QuestController.CurrentLevel
-                local quest = QuestController.CurrentQuests and QuestController.CurrentQuests[index]
+                local family = QuestController.Quests[questId]
+                local index = tonumber(questIndex)
+                local quest = family and index and family[index]
                 if not quest or not quest.Task then
                   return nil
                 end
@@ -4752,6 +4768,16 @@ if true then
               QuestController.StartQuest = function(arg, arg2)
                 local result
                 local expectedTarget = getExpectedQuestTarget(arg, arg2)
+                if expectedTarget then
+                  local currentTarget = getCurrentClaimQuest()
+                  if currentTarget and questTargetMatches(currentTarget, expectedTarget) then
+                    return nil, true
+                  end
+                  if currentTarget then
+                    QuestController.AbandonQuest()
+                    task.wait(0.35)
+                  end
+                end
                 for attempt = 1, 3 do
                   local ok, response = pcall(function()
                     return Remotes.CommF_:InvokeServer("StartQuest", arg, arg2)
@@ -4763,8 +4789,10 @@ if true then
                   task.wait(0.35)
                   local claimedTarget = getCurrentClaimQuest()
                   if claimedTarget then
-                    if not expectedTarget or questTargetMatches(claimedTarget, expectedTarget) then
-                      return result
+                    if expectedTarget and questTargetMatches(claimedTarget, expectedTarget) then
+                      return result, true
+                    elseif not expectedTarget then
+                      return result, false
                     end
 
                     -- Banana abandons a stale claim before retrying the requested quest.
@@ -4772,7 +4800,7 @@ if true then
                     task.wait(0.35)
                   end
                 end
-                return result
+                return result, false
               end
             end
 
@@ -4920,7 +4948,7 @@ if true then
             TweenController.CollisionCharacter = nil
             TweenController.CollisionConnection = nil
             TweenController.CollisionParts = {}
-            local prepareNoclip, stopTween, calculateTweenSpeed
+            local prepareNoclip, calculateTweenSpeed
             local speedSlowUntilTick = 0
 
             prepareNoclip = function()
@@ -5002,6 +5030,8 @@ if true then
                 return
               end
             end
+
+            TweenController.Stop = stopTween
 
             calculateTweenSpeed = function(currentPos, targetPos, moveDirection)
               local nowClock = os.clock()
@@ -8343,7 +8373,7 @@ if true then
                             local _, rootPart = CombatController.GetAliveMob(child)
                             if rootPart then
                               local distance = (rootPart.Position - preferredPosition).Magnitude
-                              if distance < nearestDistance then
+                              if distance <= maxDist and distance < nearestDistance then
                                 nearestDistance = distance
                                 currentEnemy = child
                               end
@@ -10340,7 +10370,7 @@ if true then
               local ok, active = pcall(function()
                 local events = Services.ReplicatedStorage:FindFirstChild("Events")
                 local detector = events and events:FindFirstChild("IsObservationActive")
-                if detector and detector:IsA("RemoteFunction") then
+                if detector and detector:IsA("BindableFunction") then
                   return detector:Invoke()
                 end
                 return nil
@@ -10352,7 +10382,7 @@ if true then
 
               local lighting = game:GetService("Lighting")
               local blur = lighting:FindFirstChild("Blur")
-              return blur ~= nil and blur.Enabled == true
+              return blur ~= nil and blur:IsA("BlurEffect") and blur.Enabled == true
             end
 
             local function toggleObservation()
@@ -10408,7 +10438,7 @@ if true then
               FunctionsHandler.LocalPlayerController.Methods.ToggleAbilities:Call("Observation", hakiConfig.Observation ~= false)
             end)
 
-            local function ensureCombatHaki()
+            ensureCombatHaki = function()
               local hakiConfig = Config["Buy Haki"] or {}
               if hakiConfig.Buso ~= false then
                 FunctionsHandler.LocalPlayerController.Methods.ToggleAbilities:Call("Buso", true)
@@ -14425,11 +14455,12 @@ if true then
               if ok then
                 return
               end
-              Report(result)
+              error(result, 0)
             end)
           end
 
           local ignoredDrops = setmetatable({}, {__mode = "k"})
+          local dropAttempts = setmetatable({}, {__mode = "k"})
 
           local function getDropCFrame(drop)
             if not drop or typeof(drop) ~= "Instance" then
@@ -14440,6 +14471,11 @@ if true then
               return drop.CFrame
             end
 
+            local handle = drop:FindFirstChild("Handle", true)
+            if handle and handle:IsA("BasePart") then
+              return handle.CFrame
+            end
+
             if drop:IsA("Model") then
               local ok, pivot = pcall(function()
                 return drop:GetPivot()
@@ -14447,11 +14483,6 @@ if true then
               if ok and pivot then
                 return pivot
               end
-            end
-
-            local handle = drop:FindFirstChild("Handle", true)
-            if handle and handle:IsA("BasePart") then
-              return handle.CFrame
             end
 
             local root = drop:FindFirstChild("HumanoidRootPart", true)
@@ -14508,7 +14539,7 @@ if true then
             local CurrentProgressLevel = FunctionsHandler.CollectDrops:Get("CurrentProgressLevel")
 
             if CurrentProgressLevel then
-              if not isDropIgnored(CurrentProgressLevel) and CurrentProgressLevel:IsDescendantOf(workspace) then
+              if not isDropIgnored(CurrentProgressLevel) and CurrentProgressLevel.Parent == workspace then
                 if CurrentProgressLevel:FindFirstChild("Handle") then
                   if n5 >= 1000 then
                     return CurrentProgressLevel
@@ -14521,6 +14552,7 @@ if true then
                 end
               end
             end
+            FunctionsHandler.CollectDrops:Set("CurrentProgressLevel", nil)
 
             local tbl = {}
 
@@ -14579,24 +14611,28 @@ if true then
 
             local function resumeAfterCollect(drop)
               if drop then
-                ignoredDrops[drop] = os.clock() + 6
+                ignoredDrops[drop] = os.clock() + Config.DropRetrySeconds
+                dropAttempts[drop] = nil
               end
+              TweenController.Stop(false)
               FunctionsHandler.CollectDrops:Set("CurrentProgressLevel", nil)
-              if RefreshInventory then
-                pcall(RefreshInventory)
-              end
               if CurrentTask == "CollectDrops" then
                 CurrentTask = nil
               end
-              task.defer(function()
-                if not _G.Stop and RefreshTasksData then
-                  SetTask("MainTask", "Level Farming | Resuming after fruit collection")
-                  pcall(RefreshTasksData)
-                end
-              end)
+              SetTask("MainTask", "Selecting next task after fruit collection")
             end
 
-            if CurrentProgressLevel and CurrentProgressLevel:IsDescendantOf(workspace) then
+            if CurrentProgressLevel and CurrentProgressLevel.Parent == workspace then
+              local attemptAt = dropAttempts[CurrentProgressLevel]
+              if not attemptAt then
+                attemptAt = os.clock()
+                dropAttempts[CurrentProgressLevel] = attemptAt
+              end
+              if os.clock() - attemptAt >= Config.DropAttemptTimeoutSeconds then
+                Report("[Andepzai CollectDrops] timed out: " .. CurrentProgressLevel.Name)
+                resumeAfterCollect(CurrentProgressLevel)
+                return
+              end
               local handle = CurrentProgressLevel:FindFirstChild("Handle")
               if handle then
                 local modelCFrame = getDropCFrame(CurrentProgressLevel)
@@ -14606,11 +14642,10 @@ if true then
                 end
                 SetTask("MainTask", "Auto Collect Drop Items - " .. tostring(CurrentProgressLevel))
 
-                if CaculateDistance(modelCFrame.Position) > 10 then
-                  if TweenController.Playing then
-                    return
-                  end
+                if not TweenController.Playing then
                   TweenController.Create(modelCFrame)
+                end
+                if CurrentProgressLevel.Parent == workspace then
                   return
                 end
               end
@@ -17311,6 +17346,8 @@ if true then
             end)
 
             local tbl = {}
+            local taskRetryAt = {}
+            local schedulerBusy = false
             SetTask("MainTask", "n/a")
             SetTask("SideTask", "n/a")
             ParsingTimes = 101
@@ -17321,6 +17358,9 @@ if true then
                 TweenController.HoverCFrame = nil
               end
 
+              if CurrentTask ~= arg then
+                TweenController.Stop(false)
+              end
               CurrentTask = arg
 
               pcall(function()
@@ -17328,7 +17368,7 @@ if true then
               end)
 
                 local ok, result = xpcall(function()
-                  local handler = FunctionsHandler[arg]
+                  local handler = rawget(FunctionsHandler, arg)
                   local methods = handler and handler.Methods
                   local start = methods and methods.Start
                   if not start or type(start.Call) ~= "function" then
@@ -17338,12 +17378,39 @@ if true then
               end, debug.traceback)
 
               if ok then
-                return
+                return true
               end
-              Report(result)
+              taskRetryAt[arg] = os.clock() + Config.TaskFailureRetrySeconds
+              TweenController.Stop(false)
+              CurrentTask = nil
+              Report("[Andepzai Task " .. tostring(arg) .. "] " .. tostring(result))
+              return false
             end
 
-            RefreshTasksData = function()
+            local function refreshTask(name)
+              if os.clock() < (taskRetryAt[name] or 0) then
+                return nil
+              end
+              local handler = rawget(FunctionsHandler, name)
+              if not handler or not handler.Initalized then
+                return nil
+              end
+              local methods = handler.Methods
+              if not methods or not methods.Refresh or not methods.Start then
+                return nil
+              end
+              local ok, result = xpcall(function()
+                return methods.Refresh:Call(false)
+              end, debug.traceback)
+              if ok then
+                return result
+              end
+              taskRetryAt[name] = os.clock() + Config.TaskFailureRetrySeconds
+              Report("[Andepzai Refresh " .. name .. "] " .. tostring(result))
+              return nil
+            end
+
+            local function selectTask()
               if _G.Stop then
                 return
               end
@@ -17362,7 +17429,9 @@ if true then
               end
 
               if flag8 or flag9 then
-                fn37("RaidController", flag9 or true)
+                if os.clock() >= (taskRetryAt.RaidController or 0) then
+                  fn37("RaidController", flag9 or true)
+                end
                 return
               end
 
@@ -17372,10 +17441,11 @@ if true then
                 local start = (v16 and v16.Methods) and v16.Methods.Start
 
                 if refresh and start then
-                  local v17 = refresh:Call(false)
+                  local v17 = refreshTask(CurrentTask)
                   if v17 then
-                    fn37(CurrentTask, v17)
-                    return
+                    if fn37(CurrentTask, v17) then
+                      return
+                    end
                   end
                 end
               end
@@ -17392,21 +17462,41 @@ if true then
                   local start = v17.Methods.Start
 
                   if refresh and start then
-                    local v18 = refresh:Call(false)
+                    local v18 = refreshTask(v16)
                     if v18 then
-                      fn37(v16, v18)
-                      return
+                      if fn37(v16, v18) then
+                        return
+                      end
                     end
                   end
                 end
               end
             end
 
+            RefreshTasksData = function()
+              if schedulerBusy or _G.Stop then
+                return
+              end
+              schedulerBusy = true
+              local ok, result = xpcall(selectTask, debug.traceback)
+              schedulerBusy = false
+              if not ok then
+                Report("[Andepzai Scheduler] " .. tostring(result))
+              end
+            end
+
             task.spawn(function()
+              local statNames = {"Melee", "Defense", "Sword", "Gun", "Demon Fruit"}
+              local nextStat = 1
               while not _G.Stop do
                 task.wait(0.3)
-                for _, statName in ipairs({"Melee", "Defense", "Sword", "Gun", "Demon Fruit"}) do
-                  pcall(AddPoint, statName)
+                for offset = 0, #statNames - 1 do
+                  local index = ((nextStat + offset - 1) % #statNames) + 1
+                  local ok, attempted = pcall(AddPoint, statNames[index])
+                  if ok and attempted then
+                    nextStat = (index % #statNames) + 1
+                    break
+                  end
                 end
               end
             end)
