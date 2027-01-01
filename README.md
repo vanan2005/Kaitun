@@ -13,7 +13,7 @@ Included in the local build:
 Run after the repository and icon URL are publicly readable:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/vanan2005/Kaitun/main/Cartoon.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/vanan2005/Kaitun/main/andepzaikaitun.lua"))()
 ```
 
 The local source is not tested in Roblox or Delta here. The supplied base selects quests dynamically from `ReplicatedStorage.Quests`; the requested `2800` to `3000` segment is configured, but its exact current-game quest mapping and RealKid-specific quest names remain unverified.
