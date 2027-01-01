@@ -4587,13 +4587,53 @@ if true then
               end
 
               QuestController.AbandonQuest = function()
-                Remotes.CommF_:InvokeServer("AbandonQuest")
+                local ok, result = pcall(function()
+                  return Remotes.CommF_:InvokeServer("AbandonQuest")
+                end)
+                return ok, result
+              end
+
+              local function normalizeQuestTarget(name)
+                local normalized = tostring(name or ""):lower()
+                normalized = normalized:gsub("%s*%b()", "")
+                normalized = normalized:gsub("military%s+", "mil. ")
+                normalized = normalized:gsub("%s+", " "):gsub("^%s*(.-)%s*$", "%1")
+                return normalized
+              end
+
+              local function questTargetMatches(currentTarget, expectedTarget)
+                local current = normalizeQuestTarget(currentTarget)
+                local expected = normalizeQuestTarget(expectedTarget)
+                if current == "" or expected == "" then
+                  return false
+                end
+                if current == expected then
+                  return true
+                end
+                if current == (expected .. "s") or expected == (current .. "s") then
+                  return true
+                end
+                return false
               end
 
               local function getCurrentClaimQuest()
                 local playerGui = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
                 if not playerGui then
                   return nil, nil
+                end
+
+                -- RealKid/Banana both expose the authoritative quest through GuideData.
+                local guideModule = game:GetService("ReplicatedStorage"):FindFirstChild("GuideModule")
+                local guideData = guideModule and guideModule:FindFirstChild("GuideData")
+                if guideData then
+                  local ok, guide = pcall(require, guideData)
+                  local questData = ok and guide and guide.Data and guide.Data.QuestData
+                  local info = questData and questData.Info
+                  if info and info.Task then
+                    for mobName in pairs(info.Task) do
+                      return tostring(mobName):gsub("Military ", "Mil. "), tostring(info.CustomTitle or info.Name or "")
+                    end
+                  end
                 end
 
                 -- 1. Match RealKid's current HUD quest path.
@@ -9592,19 +9632,18 @@ if true then
                             end
 
                             if v22 then
-                              if v22 ~= v20 then
-                                if v22 ~= (v20 .. "s") then
-                                  warn("UI≠script Abandon Raw=", v23, " Norm=", v22, " Tit=", v20, " Mon=", currentQuest, " Q=", v18)
-                                  QuestController.AbandonQuest()
+                              if not questTargetMatches(v22, currentQuest) then
+                                warn("Quest target mismatch; abandoning old quest Raw=", v23, " Current=", v22, " Expected=", currentQuest, " Q=", v18)
+                                QuestController.AbandonQuest()
+                                task.wait(0.35)
 
-                                  pcall(function()
-                                    QuestController:RefreshQuest()
-                                  end)
+                                pcall(function()
+                                  QuestController:RefreshQuest()
+                                end)
 
-                                  LastQuestRefreshLevel = ScriptStorage.PlayerData.Level
-                                  LastQuestRefreshTick = os.time()
-                                  return
-                                end
+                                LastQuestRefreshLevel = ScriptStorage.PlayerData.Level
+                                LastQuestRefreshTick = os.time()
+                                return
                               end
                             else
                               if not currentNpc then
@@ -9753,19 +9792,18 @@ if true then
                               local v22, v23 = GetCurrentClaimQuest()
 
                               if v22 then
-                                if v22 ~= v20 then
-                                  if v22 ~= (v20 .. "s") then
-                                    warn("UI~=script Abandon Raw=", v23, " Norm=", v22, " Tit=", v20, " Mon=", currentQuest, " Q=", v18)
-                                    QuestController.AbandonQuest()
+                                if not questTargetMatches(v22, currentQuest) then
+                                  warn("Underwater quest target mismatch; abandoning old quest Raw=", v23, " Current=", v22, " Expected=", currentQuest, " Q=", v18)
+                                  QuestController.AbandonQuest()
+                                  task.wait(0.35)
 
-                                    pcall(function()
-                                      QuestController:RefreshQuest()
-                                    end)
+                                  pcall(function()
+                                    QuestController:RefreshQuest()
+                                  end)
 
-                                    LastQuestRefreshLevel = ScriptStorage.PlayerData.Level
-                                    LastQuestRefreshTick = os.time()
-                                    return
-                                  end
+                                  LastQuestRefreshLevel = ScriptStorage.PlayerData.Level
+                                  LastQuestRefreshTick = os.time()
+                                  return
                                 end
                               else
                                 local v24
