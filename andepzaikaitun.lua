@@ -14138,6 +14138,32 @@ if true then
             end)
           end
 
+          local ignoredDrops = setmetatable({}, {__mode = "k"})
+
+          local function isDropIgnored(drop)
+            local expiresAt = ignoredDrops[drop]
+            if not expiresAt then
+              return false
+            end
+
+            if os.clock() < expiresAt then
+              return true
+            end
+
+            ignoredDrops[drop] = nil
+            return false
+          end
+
+          local function isDropAlreadyOwned(drop)
+            local name = tostring(drop)
+            local normalizedName = name:gsub(" Fruit$", "")
+            local fruitId = FruitNameToId and FruitNameToId(name)
+            local backpack = ScriptStorage.Backpack or {}
+            return backpack[name] ~= nil
+              or backpack[normalizedName] ~= nil
+              or (fruitId and backpack[fruitId] ~= nil)
+          end
+
           FunctionsHandler.CollectDrops:RegisterMethod("Refresh", function()
             if ShouldPreemptForMeleeBuy then
               if ShouldPreemptForMeleeBuy() then
@@ -14160,7 +14186,7 @@ if true then
             local CurrentProgressLevel = FunctionsHandler.CollectDrops:Get("CurrentProgressLevel")
 
             if CurrentProgressLevel then
-              if CurrentProgressLevel:IsDescendantOf(workspace) then
+              if not isDropIgnored(CurrentProgressLevel) and CurrentProgressLevel:IsDescendantOf(workspace) then
                 if CurrentProgressLevel:FindFirstChild("Handle") then
                   if n5 >= 1000 then
                     return CurrentProgressLevel
@@ -14180,11 +14206,11 @@ if true then
             end
 
             for _, v15 in workspace:GetChildren() do
-              if string.find(v15.Name, "Fruit") then
+                if string.find(v15.Name, "Fruit") and not isDropIgnored(v15) then
                 if not PlayersService:FindFirstChild(v15.Name) then
                   if v15:FindFirstChild("Handle") then
                     if not tbl[tostring(v15)] then
-                      if not ScriptStorage.Backpack[FruitNameToId(tostring(v15))] then
+                      if not isDropAlreadyOwned(v15) then
                         if n5 >= 1000 then
                           FunctionsHandler.CollectDrops:Set("CurrentProgressLevel", v15)
                           return v15
@@ -14227,13 +14253,20 @@ if true then
 
             local CurrentProgressLevel = FunctionsHandler.CollectDrops:Get("CurrentProgressLevel")
 
-            local function resumeAfterCollect()
+            local function resumeAfterCollect(drop)
+              if drop then
+                ignoredDrops[drop] = os.clock() + 6
+              end
               FunctionsHandler.CollectDrops:Set("CurrentProgressLevel", nil)
+              if RefreshInventory then
+                pcall(RefreshInventory)
+              end
               if CurrentTask == "CollectDrops" then
                 CurrentTask = nil
               end
               task.defer(function()
                 if not _G.Stop and RefreshTasksData then
+                  SetTask("MainTask", "Level Farming | Resuming after fruit collection")
                   pcall(RefreshTasksData)
                 end
               end)
@@ -14255,7 +14288,7 @@ if true then
               end
             end
 
-            resumeAfterCollect()
+            resumeAfterCollect(CurrentProgressLevel)
           end)
 
           do
