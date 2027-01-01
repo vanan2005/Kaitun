@@ -3625,6 +3625,33 @@ if true then
                 return 0
               end
 
+              local function safeInstanceCFrame(instance)
+                if not instance or typeof(instance) ~= "Instance" then
+                  return nil
+                end
+
+                if instance:IsA("BasePart") then
+                  return instance.CFrame
+                end
+
+                if instance:IsA("Model") then
+                  local ok, pivot = pcall(function()
+                    return instance:GetPivot()
+                  end)
+                  if ok and pivot then
+                    return pivot
+                  end
+                end
+
+                local root = instance:FindFirstChild("HumanoidRootPart", true)
+                  or instance:FindFirstChild("Handle", true)
+                if root and root:IsA("BasePart") then
+                  return root.CFrame
+                end
+
+                return nil
+              end
+
               normQuestName = function(arg)
                 if SeaIndex ~= 3 then
                   return false
@@ -3647,7 +3674,7 @@ if true then
                 if v16 then
                   local ok, result = pcall(function()
                     if v16:IsA("Model") then
-                      return v16:GetModelCFrame() or v16:GetPivot() or (v16:FindFirstChild("HumanoidRootPart") and v16.HumanoidRootPart.CFrame) or v16.CFrame
+                      return safeInstanceCFrame(v16)
                     end
                     return (v16:FindFirstChild("HumanoidRootPart") and v16.HumanoidRootPart.CFrame) or v16.CFrame
                   end)
@@ -3664,7 +3691,7 @@ if true then
                   if cname == targetName or cname:find(targetName, 1, true) then
                     local ok, result = pcall(function()
                       if child:IsA("Model") then
-                        return child:GetModelCFrame() or child:GetPivot() or child.CFrame
+                        return safeInstanceCFrame(child)
                       end
                       return child.CFrame
                     end)
@@ -4760,7 +4787,7 @@ if true then
                   if child:IsA("BasePart") then
                     cFrame = child.CFrame
                   elseif child:IsA("Model") then
-                    cFrame = child:GetPivot() or child:GetModelCFrame()
+                    cFrame = safeInstanceCFrame(child)
                   end
                   if cFrame then
                     local str4 = tostring(child.Name)
@@ -7339,7 +7366,10 @@ if true then
 
               CombatController.ReleaseGrab = function(mob)
                 if mob then
-                  local humanoidRootPart = mob:FindFirstChild("HumanoidRootPart") or mob.PrimaryPart
+                  local humanoidRootPart = mob:FindFirstChild("HumanoidRootPart")
+                  if not humanoidRootPart and mob:IsA("Model") then
+                    humanoidRootPart = mob.PrimaryPart
+                  end
                   if humanoidRootPart then
                     for moverName in pairs(GRAB_BODY_MOVERS) do
                       local mover = humanoidRootPart:FindFirstChild(moverName)
@@ -7358,7 +7388,10 @@ if true then
               CombatController.FreezeMob = function(mob, targetCFrame)
                 if mob and mob.Parent then
                   local humanoid = mob:FindFirstChildOfClass("Humanoid")
-                  local humanoidRootPart = mob:FindFirstChild("HumanoidRootPart") or mob.PrimaryPart
+                  local humanoidRootPart = mob:FindFirstChild("HumanoidRootPart")
+                  if not humanoidRootPart and mob:IsA("Model") then
+                    humanoidRootPart = mob.PrimaryPart
+                  end
                   if not humanoidRootPart then
                     return
                   end
@@ -7401,7 +7434,10 @@ if true then
                     end
                   elseif mob:GetAttribute("IsGrabbed") then
                     local humanoid = mob:FindFirstChild("Humanoid")
-                    local rootPart = mob:FindFirstChild("HumanoidRootPart") or mob.PrimaryPart
+                    local rootPart = mob:FindFirstChild("HumanoidRootPart")
+                    if not rootPart and mob:IsA("Model") then
+                      rootPart = mob.PrimaryPart
+                    end
                     local failureCount = mob:GetAttribute("FailureCount")
 
                     if (humanoid and (humanoid.Health <= 0)) or mob:GetAttribute("IgnoreGrab") or (failureCount and (failureCount > 5)) or (playerRoot and rootPart and (maxDistance < (playerRoot.Position - rootPart.Position).Magnitude)) then
@@ -7410,7 +7446,10 @@ if true then
                   end
 
                   if not mob:GetAttribute("IsGrabbed") then
-                    local rootPart2 = mob:FindFirstChild("HumanoidRootPart") or mob.PrimaryPart
+                    local rootPart2 = mob:FindFirstChild("HumanoidRootPart")
+                    if not rootPart2 and mob:IsA("Model") then
+                      rootPart2 = mob.PrimaryPart
+                    end
                     if rootPart2 then
                       for moverName in pairs(GRAB_BODY_MOVERS) do
                         local mover = rootPart2:FindFirstChild(moverName)
@@ -8112,7 +8151,7 @@ if true then
                             bestMirror = {
                               Instance = descendant,
                               TouchParts = touchParts,
-                              CFrame = (descendant:IsA("Model") and descendant:GetModelCFrame()) or descendant.CFrame
+                              CFrame = safeInstanceCFrame(descendant)
                             }
                             bestScore = totalScore
                           end
@@ -8130,7 +8169,7 @@ if true then
                   local cakeScientist = ScriptStorage.NPCs["Cake Scientist"]
                   if cakeScientist then
                     local ok, result = pcall(function()
-                      return cakeScientist:GetModelCFrame()
+                      return safeInstanceCFrame(cakeScientist)
                     end)
                     if ok and result then
                       return result
@@ -8149,7 +8188,7 @@ if true then
                       if loaf then
                         local ok, result = pcall(function()
                           if loaf:IsA("Model") then
-                            return loaf:GetModelCFrame()
+                            return safeInstanceCFrame(loaf)
                           end
                           return loaf.CFrame
                         end)
@@ -9361,7 +9400,7 @@ if true then
                       local v20 = ScriptStorage.NPCs[v16[4][4]]
 
                       if v20 then
-                        local modelCFrame = v20:GetModelCFrame()
+                        local modelCFrame = safeInstanceCFrame(v20)
 
                         if modelCFrame then
                           TweenController.Create(modelCFrame + Vector3.new(0, 5, 3))
@@ -9517,7 +9556,7 @@ if true then
                     local cakeQuestGiver1 = ScriptStorage.NPCs["Cake Quest Giver 1"]
 
                     if cakeQuestGiver1 then
-                      local modelCFrame = cakeQuestGiver1:GetModelCFrame()
+                        local modelCFrame = safeInstanceCFrame(cakeQuestGiver1)
 
                       if modelCFrame then
                         TweenController.Create(modelCFrame + Vector3.new(0, 5, 3))
@@ -9588,7 +9627,7 @@ if true then
                     local hauntedCastleQuestGiver2 = ScriptStorage.NPCs["Haunted Castle Quest Giver 2"]
 
                     if hauntedCastleQuestGiver2 then
-                      local modelCFrame = hauntedCastleQuestGiver2:GetModelCFrame()
+                        local modelCFrame = safeInstanceCFrame(hauntedCastleQuestGiver2)
 
                       if modelCFrame then
                         TweenController.Create(modelCFrame + Vector3.new(0, 5, 3))
@@ -10443,7 +10482,7 @@ if true then
 
               local ok, result = pcall(function()
                 if arg:IsA("Model") then
-                  return arg:GetModelCFrame()
+                  return safeInstanceCFrame(arg)
                 end
 
                 if arg:IsA("BasePart") then
@@ -13352,7 +13391,7 @@ if true then
                 end
 
                 if arg:IsA("Model") then
-                  return arg:GetModelCFrame()
+                  return safeInstanceCFrame(arg)
                 end
                 local humanoidRootPart = arg:FindFirstChild("HumanoidRootPart")
 
@@ -14392,6 +14431,37 @@ if true then
 
           local ignoredDrops = setmetatable({}, {__mode = "k"})
 
+          local function getDropCFrame(drop)
+            if not drop or typeof(drop) ~= "Instance" then
+              return nil
+            end
+
+            if drop:IsA("BasePart") then
+              return drop.CFrame
+            end
+
+            if drop:IsA("Model") then
+              local ok, pivot = pcall(function()
+                return drop:GetPivot()
+              end)
+              if ok and pivot then
+                return pivot
+              end
+            end
+
+            local handle = drop:FindFirstChild("Handle", true)
+            if handle and handle:IsA("BasePart") then
+              return handle.CFrame
+            end
+
+            local root = drop:FindFirstChild("HumanoidRootPart", true)
+            if root and root:IsA("BasePart") then
+              return root.CFrame
+            end
+
+            return nil
+          end
+
           local function isDropIgnored(drop)
             local expiresAt = ignoredDrops[drop]
             if not expiresAt then
@@ -14444,7 +14514,8 @@ if true then
                     return CurrentProgressLevel
                   end
 
-                  if not isSubmergedPos(CurrentProgressLevel:GetModelCFrame().Position) then
+                  local dropCFrame = getDropCFrame(CurrentProgressLevel)
+                  if dropCFrame and not isSubmergedPos(dropCFrame.Position) then
                     return CurrentProgressLevel
                   end
                 end
@@ -14468,7 +14539,8 @@ if true then
                           return v15
                         end
 
-                        if not isSubmergedPos(v15:GetModelCFrame().Position) then
+                        local dropCFrame = getDropCFrame(v15)
+                        if dropCFrame and not isSubmergedPos(dropCFrame.Position) then
                           FunctionsHandler.CollectDrops:Set("CurrentProgressLevel", v15)
                           return v15
                         end
@@ -14527,7 +14599,11 @@ if true then
             if CurrentProgressLevel and CurrentProgressLevel:IsDescendantOf(workspace) then
               local handle = CurrentProgressLevel:FindFirstChild("Handle")
               if handle then
-                local modelCFrame = CurrentProgressLevel:GetModelCFrame()
+                local modelCFrame = getDropCFrame(CurrentProgressLevel)
+                if not modelCFrame then
+                  resumeAfterCollect(CurrentProgressLevel)
+                  return
+                end
                 SetTask("MainTask", "Auto Collect Drop Items - " .. tostring(CurrentProgressLevel))
 
                 if CaculateDistance(modelCFrame.Position) > 10 then
@@ -15608,7 +15684,10 @@ if true then
               local waterfall = game:GetService("ReplicatedStorage").FakeIslands:FindFirstChild("Waterfall")
 
               if waterfall then
-                TweenController.Create(waterfall:GetModelCFrame())
+                local waterfallCFrame = safeInstanceCFrame(waterfall)
+                if waterfallCFrame then
+                  TweenController.Create(waterfallCFrame)
+                end
               end
             end
 
@@ -16428,18 +16507,21 @@ if true then
                           if (os.time() - v16) < 15 then
                             return
                           else
-                            game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = v15:GetModelCFrame()
+                            local dealerCFrame = safeInstanceCFrame(v15)
+                            if not dealerCFrame then
+                              return
+                            end
+                            game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = dealerCFrame
                             RealNPC = nil
 
                             for _, v17 in workspace.NPCs:GetChildren() do
-                              local getModelCFrame = v15.GetModelCFrame
-                              if CaculateDistance(v17:GetModelCFrame(), getModelCFrame(v15)) < 20 then
+                            if CaculateDistance(safeInstanceCFrame(v17), dealerCFrame) < 20 then
                                 RealNPC = v17
                                 break
                               end
                             end
 
-                            if CaculateDistance(v15:GetModelCFrame()) < 5 then
+                            if CaculateDistance(dealerCFrame) < 5 then
                               if RealNPC then
                                 break
                               end
@@ -16464,7 +16546,7 @@ if true then
                         local soulReaper = ScriptStorage.Enemies["Soul Reaper"]
 
                         if soulReaper then
-                          TweenController.Create(soulReaper:GetModelCFrame())
+                          TweenController.Create(safeInstanceCFrame(soulReaper))
                         end
 
                         local now4 = os.clock()
@@ -17245,8 +17327,14 @@ if true then
                 ScriptStorage.Interface.SetText("DebugLine", arg)
               end)
 
-              local ok, result = xpcall(function()
-                FunctionsHandler[arg].Methods.Start:Call(arg2)
+                local ok, result = xpcall(function()
+                  local handler = FunctionsHandler[arg]
+                  local methods = handler and handler.Methods
+                  local start = methods and methods.Start
+                  if not start or type(start.Call) ~= "function" then
+                    error("task handler unavailable: " .. tostring(arg))
+                  end
+                  start:Call(arg2)
               end, debug.traceback)
 
               if ok then
