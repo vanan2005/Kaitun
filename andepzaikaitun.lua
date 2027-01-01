@@ -1,13 +1,13 @@
 -- +dsc thienhuynhngoc+
 getgenv().Key = "NO_KEY_NEEDED"
-getgenv().__BANANA_SCRIPT_ROUTE = "kaigod"
+getgenv().__ANDEPZAI_SCRIPT_ROUTE = "kaigod"
 Config = {
-    Name = "Cartoon Kaitun",
+    Name = "Kaitun",
     MaxLevel = 3000,
     CompleteSeaQuestlineBeforeTravel = true,
-    -- Provenance: supplied Banana base's existing Sea 1/Sea 2 travel gates.
+    -- Provenance: supplied Andepzai base's existing Sea 1/Sea 2 travel gates.
     SeaQuestLevelCaps = {[1] = 700, [2] = 1500},
-    IconFile = "Cartoon_1000383129.png",
+    IconFile = "Andepzai_1000383129.png",
     IconUrl = "https://raw.githubusercontent.com/vanan2005/Kaitun/main/1000383129.png",
     Team = "Pirates",
     FastTween = true,
@@ -51,7 +51,7 @@ local gethui = gethui or function()
   return LocalPlayer:FindFirstChild("PlayerGui")
 end
 
-local function installCartoonIcon()
+local function installAndepzaiIcon()
   local asset = getcustomasset or getsynasset
   if type(asset) ~= "function" or type(writefile) ~= "function" then
     return nil, "getcustomasset/getsynasset or writefile unavailable"
@@ -78,9 +78,9 @@ local function installCartoonIcon()
   return nil, "icon asset conversion failed"
 end
 
-local bananaScriptRoute = getgenv().__BANANA_SCRIPT_ROUTE
-getgenv().__BANANA_SCRIPT_ROUTE = nil
-local str = "[Chuoi Hub] "
+local andepzaiScriptRoute = getgenv().__ANDEPZAI_SCRIPT_ROUTE
+getgenv().__ANDEPZAI_SCRIPT_ROUTE = nil
+local str = "[Andepzai Hub] "
 local genv = getgenv()
 
 if true then
@@ -115,10 +115,10 @@ if true then
             end
           end
 
-          local chuoiHubWhitelistLoader = playerGui:FindFirstChild("ChuoiHubWhitelistLoader")
+          local andepzaiHubWhitelistLoader = playerGui:FindFirstChild("AndepzaiHubWhitelistLoader")
 
-          if chuoiHubWhitelistLoader then
-            chuoiHubWhitelistLoader:Destroy()
+          if andepzaiHubWhitelistLoader then
+            andepzaiHubWhitelistLoader:Destroy()
           end
 
           local function createInstance(arg, arg2, parent)
@@ -132,7 +132,7 @@ if true then
             return instance
           end
 
-          local ScreenGui = createInstance("ScreenGui", {Name = "ChuoiHubWhitelistLoader", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 1000000, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, playerGui)
+          local ScreenGui = createInstance("ScreenGui", {Name = "AndepzaiHubWhitelistLoader", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 1000000, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, playerGui)
           local Frame = createInstance("Frame", {Name = "Backdrop", Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(4, 6, 13), BackgroundTransparency = 0.2, BorderSizePixel = 0, Active = true}, ScreenGui)
           createInstance("UIGradient", {
             Color = ColorSequence.new({
@@ -180,8 +180,8 @@ if true then
           local Frame3 = createInstance("Frame", {Name = "BrandMark", Position = UDim2.new(0, 27, 0, 24), Size = UDim2.new(0, 42, 0, 42), BackgroundColor3 = Color3.fromRGB(255, 188, 67), BorderSizePixel = 0}, Frame2)
           createInstance("UICorner", {CornerRadius = UDim.new(0, 13)}, Frame3)
           createInstance("UIGradient", {Color = ColorSequence.new(Color3.fromRGB(255, 220, 123), Color3.fromRGB(255, 145, 46)), Rotation = 135}, Frame3)
-          createInstance("TextLabel", {Name = "Letter", Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "C", TextColor3 = Color3.fromRGB(29, 20, 12), Font = Enum.Font.GothamBold, TextSize = 21}, Frame3)
-          createInstance("TextLabel", {Name = "Title", Position = UDim2.new(0, 83, 0, 23), Size = UDim2.new(0, 275, 0, 25), BackgroundTransparency = 1, Text = "Chuoi Hub", TextColor3 = Color3.fromRGB(247, 248, 252), Font = Enum.Font.GothamBold, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left}, Frame2)
+          createInstance("TextLabel", {Name = "Letter", Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = "A", TextColor3 = Color3.fromRGB(29, 20, 12), Font = Enum.Font.GothamBold, TextSize = 21}, Frame3)
+          createInstance("TextLabel", {Name = "Title", Position = UDim2.new(0, 83, 0, 23), Size = UDim2.new(0, 275, 0, 25), BackgroundTransparency = 1, Text = "Andepzai Hub", TextColor3 = Color3.fromRGB(247, 248, 252), Font = Enum.Font.GothamBold, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left}, Frame2)
           createInstance("TextLabel", {Name = "Subtitle", Position = UDim2.new(0, 84, 0, 48), Size = UDim2.new(0, 295, 0, 18), BackgroundTransparency = 1, Text = "FAST WHITELIST  /  V5.0", TextColor3 = Color3.fromRGB(137, 143, 163), Font = Enum.Font.GothamMedium, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left}, Frame2)
           local Frame4 = createInstance("Frame", {Name = "SecureBadge", Position = UDim2.new(1, -133, 0, 31), Size = UDim2.new(0, 84, 0, 25), BackgroundColor3 = Color3.fromRGB(101, 224, 168), BackgroundTransparency = 0.9, BorderSizePixel = 0}, Frame2)
           createInstance("UICorner", {CornerRadius = UDim.new(1, 0)}, Frame4)
@@ -505,11 +505,11 @@ if true then
         end
 
         -- Re-execution blocker removed: allows clean reload
-        if genv2.BananaCat and genv2.BananaCat.HUD then
-          pcall(function() genv2.BananaCat.HUD:Destroy() end)
+        if genv2.Andepzai and genv2.Andepzai.HUD then
+          pcall(function() genv2.Andepzai.HUD:Destroy() end)
         end
 
-        genv2.BananaCat = {executed = true, at = os.time(), JobId = game.JobId}
+        genv2.Andepzai = {executed = true, at = os.time(), JobId = game.JobId}
 
         if Config.FarmBoneForx2EXP == nil then
           Config.FarmBoneForx2EXP = true
@@ -933,21 +933,21 @@ if true then
             end
 
             pcall(function()
-              game:GetService("CoreGui"):FindFirstChild("BananaCat_HUD"):Destroy()
+              game:GetService("CoreGui"):FindFirstChild("Andepzai_HUD"):Destroy()
             end)
 
             pcall(function()
-              playerGui:FindFirstChild("BananaCat_HUD"):Destroy()
+              playerGui:FindFirstChild("Andepzai_HUD"):Destroy()
             end)
 
-            if Lighting_:FindFirstChild("BananaCatBlur") then
-              Lighting_.BananaCatBlur:Destroy()
+            if Lighting_:FindFirstChild("AndepzaiBlur") then
+              Lighting_.AndepzaiBlur:Destroy()
             end
 
-            local ScreenGui = createUIElement("ScreenGui", {Name = "BananaCat_HUD", Parent = playerGui, DisplayOrder = 999999, IgnoreGuiInset = true, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling})
-            if genv2 and type(genv2) == "table" and genv2.BananaCat then genv2.BananaCat.HUD = ScreenGui end
+            local ScreenGui = createUIElement("ScreenGui", {Name = "Andepzai_HUD", Parent = playerGui, DisplayOrder = 999999, IgnoreGuiInset = true, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling})
+            if genv2 and type(genv2) == "table" and genv2.Andepzai then genv2.Andepzai.HUD = ScreenGui end
 
-            local BlurEffect = createUIElement("BlurEffect", {Name = "BananaCatBlur", Parent = Lighting_, Size = 0})
+            local BlurEffect = createUIElement("BlurEffect", {Name = "AndepzaiBlur", Parent = Lighting_, Size = 0})
             local n4, n5
 
             if flag5 then
@@ -971,18 +971,18 @@ if true then
             tbl9.ZIndex = 80
             tbl9[1] = createUIElement("UICorner", {CornerRadius = UDim.new(1, 0)})
             local TextButton = createUIElement("TextButton", tbl9)
-            local cartoonIcon = nil
+            local andepzaiIcon = nil
             pcall(function()
-              cartoonIcon = installCartoonIcon()
+              andepzaiIcon = installAndepzaiIcon()
             end)
-            if cartoonIcon then
+            if andepzaiIcon then
               createUIElement("ImageLabel", {
                 Parent = TextButton,
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.new(0, 16, 0.5, 0),
                 Size = UDim2.fromOffset(20, 20),
                 BackgroundTransparency = 1,
-                Image = cartoonIcon,
+                Image = andepzaiIcon,
                 ZIndex = 82,
               })
             end
@@ -998,7 +998,7 @@ if true then
             local UIGradient = createUIElement("UIGradient", tbl10)
             local Frame = createUIElement("Frame", {Parent = TextButton, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.new(0, 9, 0, 9), BackgroundColor3 = HUD_THEME.EmeraldMint, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 79, (createUIElement("UICorner", {CornerRadius = UDim.new(1, 0)}))})
             local Frame2 = createUIElement("Frame", {Parent = TextButton, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.new(0, 9, 0, 9), BackgroundColor3 = HUD_THEME.EmeraldMint, BorderSizePixel = 0, ZIndex = 81, (createUIElement("UICorner", {CornerRadius = UDim.new(1, 0)}))})
-            local tbl12 = {Parent = TextButton, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 31, 0.5, 0), Size = UDim2.new(0, 78, 0, 22), BackgroundTransparency = 1, Font = HUD_THEME.FontTitle, Text = "CARTOON", TextColor3 = HUD_THEME.ChampagneGold}
+            local tbl12 = {Parent = TextButton, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 31, 0.5, 0), Size = UDim2.new(0, 78, 0, 22), BackgroundTransparency = 1, Font = HUD_THEME.FontTitle, Text = "KAITUN", TextColor3 = HUD_THEME.ChampagneGold}
             local textSize = (flag5 and 12) or 13
             tbl12.TextSize = textSize
             tbl12.TextXAlignment = Enum.TextXAlignment.Left
@@ -1194,7 +1194,7 @@ if true then
             tbl25[1] = UICorner4
             tbl25[2] = UIGradient3
             local Frame6 = createUIElement("Frame", tbl25)
-            createUIElement("TextLabel", {Parent = Frame6, Position = UDim2.new(0, 18, 0, 0), Size = UDim2.new(0, 190, 1, 0), BackgroundTransparency = 1, Font = HUD_THEME.FontTitle, Text = "BANANA CAT HUB", TextColor3 = HUD_THEME.ChampagneGold, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 53})
+            createUIElement("TextLabel", {Parent = Frame6, Position = UDim2.new(0, 18, 0, 0), Size = UDim2.new(0, 190, 1, 0), BackgroundTransparency = 1, Font = HUD_THEME.FontTitle, Text = "ANDEPZAI HUB", TextColor3 = HUD_THEME.ChampagneGold, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 53})
             local tbl26 = {Parent = Frame6, Position = UDim2.new(0, 195, 0.5, -11), Size = UDim2.new(0, 80, 0, 22), BackgroundColor3 = Color3.fromRGB(16, 38, 28), BackgroundTransparency = 0.3, ZIndex = 53}
             local UICorner5 = createUIElement("UICorner", {CornerRadius = UDim.new(1, 0)})
             local UIStroke2 = createUIElement("UIStroke", {Color = HUD_THEME.EmeraldMint, Thickness = 1, Transparency = 0.4})
@@ -1555,7 +1555,7 @@ if true then
                 n9 = now4
 
                 pcall(function()
-                  writefile("BananaCatHubKaitunGodMax/.tdif-" .. localPlayer3.Name, tostring(n12))
+                  writefile("AndepzaiHubKaitunGodMax/.tdif-" .. localPlayer3.Name, tostring(n12))
                 end)
               end
 
@@ -1819,16 +1819,16 @@ if true then
             do
               _G.Stop = false
 
-              if not isfolder("BananaCatHubKaitunGodMax") then
-                makefolder("BananaCatHubKaitunGodMax")
+              if not isfolder("AndepzaiHubKaitunGodMax") then
+                makefolder("AndepzaiHubKaitunGodMax")
               end
 
               now3 = os.time()
               lastIdleTick = os.time()
               local n5
 
-              if isfile("BananaCatHubKaitunGodMax" .. ("/.tdif-" .. game.Players.LocalPlayer.Name)) then
-                n5 = tonumber(readfile("BananaCatHubKaitunGodMax" .. ("/.tdif-" .. game.Players.LocalPlayer.Name))) or 0
+              if isfile("AndepzaiHubKaitunGodMax" .. ("/.tdif-" .. game.Players.LocalPlayer.Name)) then
+                n5 = tonumber(readfile("AndepzaiHubKaitunGodMax" .. ("/.tdif-" .. game.Players.LocalPlayer.Name))) or 0
               else
                 n5 = 0
               end
@@ -2187,7 +2187,7 @@ if true then
                 end
               end
 
-              shared.BananaEnemyWeaponCleanupVersion = (shared.BananaEnemyWeaponCleanupVersion or 0) + 1
+              shared.AndepzaiEnemyWeaponCleanupVersion = (shared.AndepzaiEnemyWeaponCleanupVersion or 0) + 1
 
               setmetatable(ScriptStorage.Enemies, {__index = function(arg, arg2)
                 local v16 = Services.Workspace.Enemies:FindFirstChild(arg2)
@@ -2222,7 +2222,7 @@ if true then
                 return backpack
               end})
 
-              MeleeDataFile = "BananaCatHubKaitunGodMax" .. ("/" .. (tostring(LocalPlayer.Name) .. "MeleeData"))
+              MeleeDataFile = "AndepzaiHubKaitunGodMax" .. ("/" .. (tostring(LocalPlayer.Name) .. "MeleeData"))
 
               setmetatable(ScriptStorage.NPCs, {__index = function(arg, arg2)
                 local npCs, v16, v17
@@ -7191,16 +7191,16 @@ if true then
 
                 tbl11.Attack = attack
 
-                if _G.BananaAttackWorkerThread then
-                  pcall(task.cancel, _G.BananaAttackWorkerThread)
-                  _G.BananaAttackWorkerThread = nil
+                if _G.AndepzaiAttackWorkerThread then
+                  pcall(task.cancel, _G.AndepzaiAttackWorkerThread)
+                  _G.AndepzaiAttackWorkerThread = nil
                 end
 
-                local bananaAttackWorkerToken = {}
-                _G.BananaAttackWorkerToken = bananaAttackWorkerToken
+                local andepzaiAttackWorkerToken = {}
+                _G.AndepzaiAttackWorkerToken = andepzaiAttackWorkerToken
 
-                _G.BananaAttackWorkerThread = task.spawn(function()
-                  while _G.BananaAttackWorkerToken == bananaAttackWorkerToken do
+                _G.AndepzaiAttackWorkerThread = task.spawn(function()
+                  while _G.AndepzaiAttackWorkerToken == andepzaiAttackWorkerToken do
                     if _G.FastAttackTick then
                       local fastAttackTick = _G.FastAttackTick
 
@@ -7363,11 +7363,11 @@ if true then
                 end
               end
 
-              shared.BananaGrabCleanupVersion = (shared.BananaGrabCleanupVersion or 0) + 1
-              local bananaGrabCleanupVersion = shared.BananaGrabCleanupVersion
+              shared.AndepzaiGrabCleanupVersion = (shared.AndepzaiGrabCleanupVersion or 0) + 1
+              local andepzaiGrabCleanupVersion = shared.AndepzaiGrabCleanupVersion
 
               task.spawn(function()
-                while shared.BananaGrabCleanupVersion == bananaGrabCleanupVersion do
+                while shared.AndepzaiGrabCleanupVersion == andepzaiGrabCleanupVersion do
                   if not _G.Stop then
                     CombatController.CleanupGrabbed()
                     closeDialogueAndDogHouseUI()
@@ -10145,8 +10145,8 @@ if true then
                 genv3 = getgenv() or _G
               end
 
-              genv3.BananaCatMeleeBuyPending = genv3.BananaCatMeleeBuyPending or {}
-              return genv3.BananaCatMeleeBuyPending
+              genv3.AndepzaiMeleeBuyPending = genv3.AndepzaiMeleeBuyPending or {}
+              return genv3.AndepzaiMeleeBuyPending
             end
 
             GetMeleeBuyPending = function()
@@ -14227,8 +14227,21 @@ if true then
 
             local CurrentProgressLevel = FunctionsHandler.CollectDrops:Get("CurrentProgressLevel")
 
-            if CurrentProgressLevel then
-              if CurrentProgressLevel:IsDescendantOf(workspace) then
+            local function resumeAfterCollect()
+              FunctionsHandler.CollectDrops:Set("CurrentProgressLevel", nil)
+              if CurrentTask == "CollectDrops" then
+                CurrentTask = nil
+              end
+              task.defer(function()
+                if not _G.Stop and RefreshTasksData then
+                  pcall(RefreshTasksData)
+                end
+              end)
+            end
+
+            if CurrentProgressLevel and CurrentProgressLevel:IsDescendantOf(workspace) then
+              local handle = CurrentProgressLevel:FindFirstChild("Handle")
+              if handle then
                 local modelCFrame = CurrentProgressLevel:GetModelCFrame()
                 SetTask("MainTask", "Auto Collect Drop Items - " .. tostring(CurrentProgressLevel))
 
@@ -14239,13 +14252,10 @@ if true then
                   TweenController.Create(modelCFrame)
                   return
                 end
-
-                FunctionsHandler.CollectDrops:Set("CurrentProgressLevel", nil)
-                return
               end
             end
 
-            FunctionsHandler.CollectDrops:Set("CurrentProgressLevel", nil)
+            resumeAfterCollect()
           end)
 
           do
@@ -16444,20 +16454,20 @@ if true then
             end
 
             if Config.BlockAcc then
-              local name2 = "ChuoiCon"
+              local name2 = "AndepzaiCon"
               local n5 = 0
               local n6 = 0
               local userId2 = LocalPlayer.UserId
 
               pcall(function()
-                if isfolder("BananaCatHubKaitunGodMax/BlockAcc") then
+                if isfolder("AndepzaiHubKaitunGodMax/BlockAcc") then
                   return
                 end
-                makefolder("BananaCatHubKaitunGodMax/BlockAcc")
+                makefolder("AndepzaiHubKaitunGodMax/BlockAcc")
               end)
 
               local function fn37()
-                local character, chuoiCon, humanoidRootPart, bananaCatBlockAccWeld
+                local character, andepzaiCon, humanoidRootPart, andepzaiCatBlockAccWeld
                 character = LocalPlayer.Character
 
                 if not character then
@@ -16468,73 +16478,73 @@ if true then
                     if not character then
                       return
                     end
-                    chuoiCon = character:FindFirstChild("ChuoiCon")
+                    andepzaiCon = character:FindFirstChild("AndepzaiCon")
 
-                    if chuoiCon then
-                      if chuoiCon:IsA("BasePart") then
-                        chuoiCon:SetAttribute("BananaCatBlockAcc", true)
-                        chuoiCon:SetAttribute("UserId", userId2)
-                        chuoiCon:SetAttribute("UserName", LocalPlayer.Name)
-                        chuoiCon:SetAttribute("JobId", game.JobId)
-                        chuoiCon:SetAttribute("UpdatedAt", os.time())
+                    if andepzaiCon then
+                      if andepzaiCon:IsA("BasePart") then
+                        andepzaiCon:SetAttribute("AndepzaiBlockAcc", true)
+                        andepzaiCon:SetAttribute("UserId", userId2)
+                        andepzaiCon:SetAttribute("UserName", LocalPlayer.Name)
+                        andepzaiCon:SetAttribute("JobId", game.JobId)
+                        andepzaiCon:SetAttribute("UpdatedAt", os.time())
                         humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
 
                         if humanoidRootPart then
-                          chuoiCon.CFrame = humanoidRootPart.CFrame
-                          bananaCatBlockAccWeld = chuoiCon:FindFirstChild("BananaCatBlockAccWeld")
+                          andepzaiCon.CFrame = humanoidRootPart.CFrame
+                          andepzaiCatBlockAccWeld = andepzaiCon:FindFirstChild("AndepzaiBlockAccWeld")
 
-                          if bananaCatBlockAccWeld then
-                            if (bananaCatBlockAccWeld.Part0 ~= humanoidRootPart) or (bananaCatBlockAccWeld.Part1 ~= chuoiCon) then
-                              bananaCatBlockAccWeld.Part0 = humanoidRootPart
-                              bananaCatBlockAccWeld.Part1 = chuoiCon
+                          if andepzaiCatBlockAccWeld then
+                            if (andepzaiCatBlockAccWeld.Part0 ~= humanoidRootPart) or (andepzaiCatBlockAccWeld.Part1 ~= andepzaiCon) then
+                              andepzaiCatBlockAccWeld.Part0 = humanoidRootPart
+                              andepzaiCatBlockAccWeld.Part1 = andepzaiCon
                             end
                           else
                             local weldConstraint = Instance.new("WeldConstraint")
-                            weldConstraint.Name = "BananaCatBlockAccWeld"
+                            weldConstraint.Name = "AndepzaiBlockAccWeld"
                             weldConstraint.Part0 = humanoidRootPart
-                            weldConstraint.Part1 = chuoiCon
-                            weldConstraint.Parent = chuoiCon
+                            weldConstraint.Part1 = andepzaiCon
+                            weldConstraint.Parent = andepzaiCon
                           end
                         end
 
                         return
                       end
 
-                      chuoiCon:Destroy()
+                      andepzaiCon:Destroy()
                     end
 
-                    chuoiCon = Instance.new("Part")
-                    chuoiCon.Name = name2
-                    chuoiCon.Size = Vector3.new(0.15, 0.15, 0.15)
-                    chuoiCon.Transparency = 1
-                    chuoiCon.Anchored = false
-                    chuoiCon.CanCollide = false
-                    chuoiCon.CanTouch = false
-                    chuoiCon.CanQuery = false
-                    chuoiCon.Massless = true
-                    chuoiCon.Parent = character
-                    chuoiCon:SetAttribute("BananaCatBlockAcc", true)
-                    chuoiCon:SetAttribute("UserId", userId2)
-                    chuoiCon:SetAttribute("UserName", LocalPlayer.Name)
-                    chuoiCon:SetAttribute("JobId", game.JobId)
-                    chuoiCon:SetAttribute("UpdatedAt", os.time())
+                    andepzaiCon = Instance.new("Part")
+                    andepzaiCon.Name = name2
+                    andepzaiCon.Size = Vector3.new(0.15, 0.15, 0.15)
+                    andepzaiCon.Transparency = 1
+                    andepzaiCon.Anchored = false
+                    andepzaiCon.CanCollide = false
+                    andepzaiCon.CanTouch = false
+                    andepzaiCon.CanQuery = false
+                    andepzaiCon.Massless = true
+                    andepzaiCon.Parent = character
+                    andepzaiCon:SetAttribute("AndepzaiBlockAcc", true)
+                    andepzaiCon:SetAttribute("UserId", userId2)
+                    andepzaiCon:SetAttribute("UserName", LocalPlayer.Name)
+                    andepzaiCon:SetAttribute("JobId", game.JobId)
+                    andepzaiCon:SetAttribute("UpdatedAt", os.time())
                     humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
 
                     if humanoidRootPart then
-                      chuoiCon.CFrame = humanoidRootPart.CFrame
-                      bananaCatBlockAccWeld = chuoiCon:FindFirstChild("BananaCatBlockAccWeld")
+                      andepzaiCon.CFrame = humanoidRootPart.CFrame
+                      andepzaiCatBlockAccWeld = andepzaiCon:FindFirstChild("AndepzaiBlockAccWeld")
 
-                      if bananaCatBlockAccWeld then
-                        if (bananaCatBlockAccWeld.Part0 ~= humanoidRootPart) or (bananaCatBlockAccWeld.Part1 ~= chuoiCon) then
-                          bananaCatBlockAccWeld.Part0 = humanoidRootPart
-                          bananaCatBlockAccWeld.Part1 = chuoiCon
+                      if andepzaiCatBlockAccWeld then
+                        if (andepzaiCatBlockAccWeld.Part0 ~= humanoidRootPart) or (andepzaiCatBlockAccWeld.Part1 ~= andepzaiCon) then
+                          andepzaiCatBlockAccWeld.Part0 = humanoidRootPart
+                          andepzaiCatBlockAccWeld.Part1 = andepzaiCon
                         end
                       else
                         local weldConstraint = Instance.new("WeldConstraint")
-                        weldConstraint.Name = "BananaCatBlockAccWeld"
+                        weldConstraint.Name = "AndepzaiBlockAccWeld"
                         weldConstraint.Part0 = humanoidRootPart
-                        weldConstraint.Part1 = chuoiCon
-                        weldConstraint.Parent = chuoiCon
+                        weldConstraint.Part1 = andepzaiCon
+                        weldConstraint.Parent = andepzaiCon
                       end
                     end
 
@@ -16545,73 +16555,73 @@ if true then
                 if not character then
                   return
                 end
-                chuoiCon = character:FindFirstChild("ChuoiCon")
+                andepzaiCon = character:FindFirstChild("AndepzaiCon")
 
-                if chuoiCon then
-                  if chuoiCon:IsA("BasePart") then
-                    chuoiCon:SetAttribute("BananaCatBlockAcc", true)
-                    chuoiCon:SetAttribute("UserId", userId2)
-                    chuoiCon:SetAttribute("UserName", LocalPlayer.Name)
-                    chuoiCon:SetAttribute("JobId", game.JobId)
-                    chuoiCon:SetAttribute("UpdatedAt", os.time())
+                if andepzaiCon then
+                  if andepzaiCon:IsA("BasePart") then
+                    andepzaiCon:SetAttribute("AndepzaiBlockAcc", true)
+                    andepzaiCon:SetAttribute("UserId", userId2)
+                    andepzaiCon:SetAttribute("UserName", LocalPlayer.Name)
+                    andepzaiCon:SetAttribute("JobId", game.JobId)
+                    andepzaiCon:SetAttribute("UpdatedAt", os.time())
                     humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
 
                     if humanoidRootPart then
-                      chuoiCon.CFrame = humanoidRootPart.CFrame
-                      bananaCatBlockAccWeld = chuoiCon:FindFirstChild("BananaCatBlockAccWeld")
+                      andepzaiCon.CFrame = humanoidRootPart.CFrame
+                      andepzaiCatBlockAccWeld = andepzaiCon:FindFirstChild("AndepzaiBlockAccWeld")
 
-                      if bananaCatBlockAccWeld then
-                        if (bananaCatBlockAccWeld.Part0 ~= humanoidRootPart) or (bananaCatBlockAccWeld.Part1 ~= chuoiCon) then
-                          bananaCatBlockAccWeld.Part0 = humanoidRootPart
-                          bananaCatBlockAccWeld.Part1 = chuoiCon
+                      if andepzaiCatBlockAccWeld then
+                        if (andepzaiCatBlockAccWeld.Part0 ~= humanoidRootPart) or (andepzaiCatBlockAccWeld.Part1 ~= andepzaiCon) then
+                          andepzaiCatBlockAccWeld.Part0 = humanoidRootPart
+                          andepzaiCatBlockAccWeld.Part1 = andepzaiCon
                         end
                       else
                         local weldConstraint = Instance.new("WeldConstraint")
-                        weldConstraint.Name = "BananaCatBlockAccWeld"
+                        weldConstraint.Name = "AndepzaiBlockAccWeld"
                         weldConstraint.Part0 = humanoidRootPart
-                        weldConstraint.Part1 = chuoiCon
-                        weldConstraint.Parent = chuoiCon
+                        weldConstraint.Part1 = andepzaiCon
+                        weldConstraint.Parent = andepzaiCon
                       end
                     end
 
                     return
                   end
 
-                  chuoiCon:Destroy()
+                  andepzaiCon:Destroy()
                 end
 
-                chuoiCon = Instance.new("Part")
-                chuoiCon.Name = name2
-                chuoiCon.Size = Vector3.new(0.15, 0.15, 0.15)
-                chuoiCon.Transparency = 1
-                chuoiCon.Anchored = false
-                chuoiCon.CanCollide = false
-                chuoiCon.CanTouch = false
-                chuoiCon.CanQuery = false
-                chuoiCon.Massless = true
-                chuoiCon.Parent = character
-                chuoiCon:SetAttribute("BananaCatBlockAcc", true)
-                chuoiCon:SetAttribute("UserId", userId2)
-                chuoiCon:SetAttribute("UserName", LocalPlayer.Name)
-                chuoiCon:SetAttribute("JobId", game.JobId)
-                chuoiCon:SetAttribute("UpdatedAt", os.time())
+                andepzaiCon = Instance.new("Part")
+                andepzaiCon.Name = name2
+                andepzaiCon.Size = Vector3.new(0.15, 0.15, 0.15)
+                andepzaiCon.Transparency = 1
+                andepzaiCon.Anchored = false
+                andepzaiCon.CanCollide = false
+                andepzaiCon.CanTouch = false
+                andepzaiCon.CanQuery = false
+                andepzaiCon.Massless = true
+                andepzaiCon.Parent = character
+                andepzaiCon:SetAttribute("AndepzaiBlockAcc", true)
+                andepzaiCon:SetAttribute("UserId", userId2)
+                andepzaiCon:SetAttribute("UserName", LocalPlayer.Name)
+                andepzaiCon:SetAttribute("JobId", game.JobId)
+                andepzaiCon:SetAttribute("UpdatedAt", os.time())
                 humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
 
                 if humanoidRootPart then
-                  chuoiCon.CFrame = humanoidRootPart.CFrame
-                  bananaCatBlockAccWeld = chuoiCon:FindFirstChild("BananaCatBlockAccWeld")
+                  andepzaiCon.CFrame = humanoidRootPart.CFrame
+                  andepzaiCatBlockAccWeld = andepzaiCon:FindFirstChild("AndepzaiBlockAccWeld")
 
-                  if bananaCatBlockAccWeld then
-                    if (bananaCatBlockAccWeld.Part0 ~= humanoidRootPart) or (bananaCatBlockAccWeld.Part1 ~= chuoiCon) then
-                      bananaCatBlockAccWeld.Part0 = humanoidRootPart
-                      bananaCatBlockAccWeld.Part1 = chuoiCon
+                  if andepzaiCatBlockAccWeld then
+                    if (andepzaiCatBlockAccWeld.Part0 ~= humanoidRootPart) or (andepzaiCatBlockAccWeld.Part1 ~= andepzaiCon) then
+                      andepzaiCatBlockAccWeld.Part0 = humanoidRootPart
+                      andepzaiCatBlockAccWeld.Part1 = andepzaiCon
                     end
                   else
                     local weldConstraint = Instance.new("WeldConstraint")
-                    weldConstraint.Name = "BananaCatBlockAccWeld"
+                    weldConstraint.Name = "AndepzaiBlockAccWeld"
                     weldConstraint.Part0 = humanoidRootPart
-                    weldConstraint.Part1 = chuoiCon
-                    weldConstraint.Parent = chuoiCon
+                    weldConstraint.Part1 = andepzaiCon
+                    weldConstraint.Parent = andepzaiCon
                   end
                 end
 
@@ -16623,9 +16633,9 @@ if true then
                   local now4 = os.time()
                   local tbl = {}
 
-                  if isfile("BananaCatHubKaitunGodMax/BlockAcc/servers.json") then
+                  if isfile("AndepzaiHubKaitunGodMax/BlockAcc/servers.json") then
                     local ok, result = pcall(function()
-                      return Services.HttpService:JSONDecode(readfile("BananaCatHubKaitunGodMax/BlockAcc/servers.json"))
+                      return Services.HttpService:JSONDecode(readfile("AndepzaiHubKaitunGodMax/BlockAcc/servers.json"))
                     end)
 
                     if ok then
@@ -16649,22 +16659,22 @@ if true then
 
                   local tbl10 = {UserId = userId2, UserName = LocalPlayer.Name, JobId = game.JobId, PlaceId = game.PlaceId, UpdatedAt = now4}
                   accounts[tostring(userId2)] = tbl10
-                  writefile("BananaCatHubKaitunGodMax/BlockAcc/servers.json", Services.HttpService:JSONEncode({UpdatedAt = now4, Accounts = accounts}))
+                  writefile("AndepzaiHubKaitunGodMax/BlockAcc/servers.json", Services.HttpService:JSONEncode({UpdatedAt = now4, Accounts = accounts}))
                 end)
               end
 
               local function fn39()
                 pcall(function()
-                  if isfile("BananaCatHubKaitunGodMax/BlockAcc/servers.json") then
+                  if isfile("AndepzaiHubKaitunGodMax/BlockAcc/servers.json") then
                     local ok, result = pcall(function()
-                      return Services.HttpService:JSONDecode(readfile("BananaCatHubKaitunGodMax/BlockAcc/servers.json"))
+                      return Services.HttpService:JSONDecode(readfile("AndepzaiHubKaitunGodMax/BlockAcc/servers.json"))
                     end)
 
                     if ok then
                       if type(result) == "table" then
                         if type(result.Accounts) == "table" then
                           result.Accounts[tostring(userId2)] = nil
-                          writefile("BananaCatHubKaitunGodMax/BlockAcc/servers.json", Services.HttpService:JSONEncode(result))
+                          writefile("AndepzaiHubKaitunGodMax/BlockAcc/servers.json", Services.HttpService:JSONEncode(result))
                           return
                         end
                       end
@@ -16681,12 +16691,12 @@ if true then
 
                   if player ~= LocalPlayer then
                     if player.Character then
-                      local chuoiCon = player.Character:FindFirstChild("ChuoiCon")
+                      local andepzaiCon = player.Character:FindFirstChild("AndepzaiCon")
 
-                      if chuoiCon then
-                        if chuoiCon:GetAttribute("BananaCatBlockAcc") == true then
-                          num = tonumber(chuoiCon:GetAttribute("UserId"))
-                          num2 = tonumber(chuoiCon:GetAttribute("UpdatedAt"))
+                      if andepzaiCon then
+                        if andepzaiCon:GetAttribute("AndepzaiBlockAcc") == true then
+                          num = tonumber(andepzaiCon:GetAttribute("UserId"))
+                          num2 = tonumber(andepzaiCon:GetAttribute("UpdatedAt"))
 
                           if not num2 then
                             num2 = 0
@@ -16726,9 +16736,9 @@ if true then
                 local flag8 = false
 
                 pcall(function()
-                  if isfile("BananaCatHubKaitunGodMax/BlockAcc/servers.json") then
+                  if isfile("AndepzaiHubKaitunGodMax/BlockAcc/servers.json") then
                     local ok, result = pcall(function()
-                      return Services.HttpService:JSONDecode(readfile("BananaCatHubKaitunGodMax/BlockAcc/servers.json"))
+                      return Services.HttpService:JSONDecode(readfile("AndepzaiHubKaitunGodMax/BlockAcc/servers.json"))
                     end)
 
                     if ok then
@@ -16823,7 +16833,7 @@ if true then
             end})
 
             LocalPlayer = game.Players.LocalPlayer
-            local str4 = "BananaCatHubKaitunGodMax" .. ("/.storage_u_" .. tostring(LocalPlayer))
+            local str4 = "AndepzaiHubKaitunGodMax" .. ("/.storage_u_" .. tostring(LocalPlayer))
 
             Decode = function(arg)
               return Services.HttpService:JSONDecode(arg)
@@ -17216,9 +17226,9 @@ if true then
                   end
 
                   local str13 = name2 .. ("||" .. ("\nLevel : " .. (str10 .. ("\nRace : " .. (str11 .. (" [" .. (str6 .. ("]" .. ("\nFruits : " .. str12)))))))))
-                  local tbl15 = {username = "BANANA CAT HUB", avatar_url = "https://i.pinimg.com/736x/5c/56/b1/5c56b155aa6c7736f192b47787d4052a.jpg", allowed_mentions = {parse = {}}}
+                  local tbl15 = {username = "ANDEPZAI HUB", avatar_url = "https://i.pinimg.com/736x/5c/56/b1/5c56b155aa6c7736f192b47787d4052a.jpg", allowed_mentions = {parse = {}}}
                   local embeds = {}
-                  local tbl16 = {author = {name = "BANANA CAT HUB  •  PLAYER PROFILE", icon_url = "https://i.pinimg.com/736x/5c/56/b1/5c56b155aa6c7736f192b47787d4052a.jpg"}, title = "Account Overview", description = "Username : ||" .. str13, color = 16776960}
+                  local tbl16 = {author = {name = "ANDEPZAI HUB  •  PLAYER PROFILE", icon_url = "https://i.pinimg.com/736x/5c/56/b1/5c56b155aa6c7736f192b47787d4052a.jpg"}, title = "Account Overview", description = "Username : ||" .. str13, color = 16776960}
                   local fields = {}
                   local tbl17 = {name = "Melee", value = fn39(tbl10), inline = false}
                   local tbl18 = {name = "Inventory Fruit", value = fn39(tbl11), inline = false}
@@ -17227,7 +17237,7 @@ if true then
                   fields[2] = tbl18
                   fields[3] = tbl19
                   tbl16.fields = fields
-                  tbl16.footer = {text = "BANANA CAT HUB  •  Player Stats", icon_url = "https://i.pinimg.com/736x/5c/56/b1/5c56b155aa6c7736f192b47787d4052a.jpg"}
+                  tbl16.footer = {text = "ANDEPZAI HUB  •  Player Stats", icon_url = "https://i.pinimg.com/736x/5c/56/b1/5c56b155aa6c7736f192b47787d4052a.jpg"}
                   tbl16.timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ")
                   embeds[1] = tbl16
                   tbl15.embeds = embeds
@@ -17431,11 +17441,11 @@ if true then
         local ok, result = xpcall(mmb, debug.traceback)
 
         if not ok then
-          genv2.BananaCat = nil
-          warn("[Banana Cat Error]: " .. tostring(result))
+          genv2.Andepzai = nil
+          warn("[Andepzai Error]: " .. tostring(result))
           pcall(function()
             game:GetService("StarterGui"):SetCore("SendNotification", {
-              Title = "Banana Cat Error",
+              Title = "Andepzai Error",
               Text = tostring(result):sub(1, 100),
               Duration = 10
             })
