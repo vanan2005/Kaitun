@@ -4047,6 +4047,7 @@ if true then
               QuestController.RefreshQuest = function(arg)
                 local now5 = os.clock()
                 local flag6, pos
+                arg.CurrentNpc = nil
 
                 while true do
                   local v16 = GetLiveLevel()
@@ -4389,6 +4390,10 @@ if true then
                               local exitTo6 = nil
                               local str9
 
+                              if not v24 then
+                                continue
+                              end
+
                               for _, child in ipairs(v24:GetChildren()) do
                                 str9 = child.Name:lower()
 
@@ -4607,7 +4612,25 @@ if true then
                   return nil, nil
                 end
 
-                -- 1. Check TrackedQuestFrame
+                -- 1. Match RealKid's current HUD quest path.
+                local hudRoot = playerGui:FindFirstChild("HUDRoot")
+                local hud = hudRoot and hudRoot:FindFirstChild("Root")
+                hud = hud and hud:FindFirstChild("HUD")
+                local safeArea = hud and hud:FindFirstChild("CoreSafeArea")
+                local questWindow = safeArea and safeArea:FindFirstChild("QuestWindow")
+                local title1 = questWindow and questWindow:FindFirstChild("Title_1")
+                if title1 and title1.Visible and title1.Text and title1.Text ~= "" then
+                  local rawTitle = tostring(title1.Text)
+                  local targetText = rawTitle:match("[Dd]efeat%s*%d*%s*(.-)%s*%b()")
+                    or rawTitle:match("[Dd]efeat%s*(.-)$")
+                    or rawTitle
+                  targetText = targetText:gsub("%s*%b()", ""):gsub("^%s*(.-)%s*$", "%1")
+                  if targetText ~= "" then
+                    return targetText:gsub("Military ", "Mil. "), rawTitle
+                  end
+                end
+
+                -- 2. Check TrackedQuestFrame.
                 local trackedQuestFrame = playerGui:FindFirstChild("TrackedQuestFrame")
                 if trackedQuestFrame and trackedQuestFrame.Enabled and trackedQuestFrame:FindFirstChild("Frame") and trackedQuestFrame.Frame.Visible then
                   local frame = trackedQuestFrame.Frame
@@ -4634,7 +4657,7 @@ if true then
                   end
                 end
 
-                -- 2. Check Main.Quest
+                -- 3. Check Main.Quest.
                 local mainGui = playerGui:FindFirstChild("Main")
                 if mainGui then
                   local quest = mainGui:FindFirstChild("Quest")
@@ -4658,7 +4681,21 @@ if true then
               QuestController.GetCurrentClaimQuest = getCurrentClaimQuest
 
               QuestController.StartQuest = function(arg, arg2)
-                return Remotes.CommF_:InvokeServer("StartQuest", arg, arg2)
+                local result
+                for attempt = 1, 3 do
+                  local ok, response = pcall(function()
+                    return Remotes.CommF_:InvokeServer("StartQuest", arg, arg2)
+                  end)
+                  if ok then
+                    result = response
+                  end
+
+                  task.wait(0.35)
+                  if getCurrentClaimQuest() then
+                    return result
+                  end
+                end
+                return result
               end
             end
 
