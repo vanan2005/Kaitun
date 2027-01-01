@@ -12,7 +12,7 @@ Included in the local build:
 - quest-NPC fallback matching through the live `workspace.NPCs`/`ReplicatedStorage.NPCs` containers, plus guarded map lookups for Sea travel, Library, Tushita, Yama, and CDK flows;
 - initialized Kaitun timing state, corrected raid fruit pricing dispatch, and safe fruit-name parsing for unknown inventory IDs;
 - automatic combat Haki activation for Buso and Observation, with active-state checks, retry throttling, `KenDisabled` handling, and the Banana-derived `Global.OM`/`CommE` path;
-- auto stat allocation now discovers every stat exposed under `Data.Stats` and distributes points lowest-level-first across the full set, including `Defense`, `Melee`, `Sword`, `Gun`, and `Demon Fruit` when present;
+- auto stat allocation follows the supplied Banana `Select Stats`/`Auto Stats` behavior: enabled `Defense`, `Melee`, `Sword`, `Gun`, and `Demon Fruit` entries are processed in order with `AddPoint` amount `9999`, a `3` second wait, and the supplied `2800` stat cap;
 - level farming keeps the selected quest NPC as the island anchor, chooses the nearest matching live spawn, and refuses the global-spawn fallback while that quest anchor is active, so it cannot jump to a later island just because the local spawn has not streamed in yet;
 - icon download from `https://raw.githubusercontent.com/vanan2005/Kaitun/main/1000383129.png` when the repository is public and the executor exposes `writefile` plus `getcustomasset` or `getsynasset`.
 

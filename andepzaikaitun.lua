@@ -10,6 +10,10 @@ Config = {
     IconFile = "Andepzai_1000383129.png",
     IconUrl = "https://raw.githubusercontent.com/vanan2005/Kaitun/main/1000383129.png",
     Team = "Pirates",
+    -- Provenance: Banana artifact Select Stats list and Auto Stats loop.
+    SelectStats = {Melee = true, Defense = true, Sword = true, Gun = true, ["Demon Fruit"] = true},
+    -- Provenance: Banana artifact checks Data.Stats[stat].Level < 2800.
+    StatLevelCap = 2800,
     FastTween = true,
     AutoHop = false,
     HopWhenIdle = false,
@@ -2380,15 +2384,7 @@ if true then
                 until arg.Character.Humanoid.Health > 0
               end
 
-              local lastStatAllocationTick = 0
-
               AddPoint = function()
-                local now4 = os.clock()
-                if (now4 - lastStatAllocationTick) < 1.5 then
-                  return
-                end
-                lastStatAllocationTick = now4
-
                 local data = LocalPlayer:FindFirstChild("Data")
                 local points = data and data:FindFirstChild("Points")
                 local stats = data and data:FindFirstChild("Stats")
@@ -2398,64 +2394,25 @@ if true then
                   return
                 end
 
-                local preferredOrder = {"Melee", "Defense", "Sword", "Gun", "Demon Fruit", "Blox Fruit"}
-                local orderedNames = {}
-                local seen = {}
+                local statOrder = {"Melee", "Defense", "Sword", "Gun", "Demon Fruit"}
+                local statCap = tonumber(Config.StatLevelCap) or 2800
 
-                for _, statName in ipairs(preferredOrder) do
-                  local stat = stats:FindFirstChild(statName)
-                  if stat and stat:FindFirstChild("Level") then
-                    table.insert(orderedNames, statName)
-                    seen[statName] = true
-                  end
-                end
+                for _, statName in ipairs(statOrder) do
+                  if Config.SelectStats[statName] then
+                    local stat = stats:FindFirstChild(statName)
+                    local levelValue = stat and stat:FindFirstChild("Level")
+                    local statLevel = tonumber(levelValue and levelValue.Value) or 0
 
-                -- Preserve any additional server-defined stat instead of silently dropping it.
-                for _, stat in ipairs(stats:GetChildren()) do
-                  if not seen[stat.Name] and stat:FindFirstChild("Level") then
-                    table.insert(orderedNames, stat.Name)
-                    seen[stat.Name] = true
-                  end
-                end
-
-                if #orderedNames == 0 then
-                  return
-                end
-
-                local plannedLevels = {}
-                for _, statName in ipairs(orderedNames) do
-                  local stat = stats:FindFirstChild(statName)
-                  local levelValue = stat and stat:FindFirstChild("Level")
-                  plannedLevels[statName] = tonumber(levelValue and levelValue.Value) or 0
-                end
-
-                -- Spend a bounded batch in a lowest-level-first round robin so all exposed stats grow.
-                local batchSize = math.min(remaining, #orderedNames * 5)
-                for _ = 1, batchSize do
-                  local selectedName
-                  local selectedLevel
-
-                  for _, statName in ipairs(orderedNames) do
-                    local currentLevel = plannedLevels[statName] or 0
-                    if currentLevel < MaxLevel and (selectedLevel == nil or currentLevel < selectedLevel) then
-                      selectedName = statName
-                      selectedLevel = currentLevel
+                    if stat and levelValue and statLevel < statCap and tonumber(points.Value) > 0 then
+                      local ok = pcall(function()
+                        Remotes.CommF_:InvokeServer("AddPoint", statName, 9999)
+                      end)
+                      if not ok then
+                        return
+                      end
+                      task.wait(3)
                     end
                   end
-
-                  if not selectedName then
-                    break
-                  end
-
-                  local ok = pcall(function()
-                    Remotes.CommF_:InvokeServer("AddPoint", selectedName, 1)
-                  end)
-                  if not ok then
-                    break
-                  end
-
-                  plannedLevels[selectedName] = (plannedLevels[selectedName] or 0) + 1
-                  task.wait(0.05)
                 end
               end
 
@@ -16641,10 +16598,6 @@ if true then
               FunctionsHandler.PirateRaid:Set("Senque", 0)
             end)
 
-            tbl9:RegisterNotifyListener("level", function()
-              AddPoint()
-            end)
-
             tbl9:RegisterNotifyListener("torch", function()
               TorchEnabledTime = os.time()
             end)
@@ -17311,7 +17264,13 @@ if true then
             end
 
             task.spawn(function()
-              pcall(AddPoint)
+              while not _G.Stop do
+                task.wait(0.3)
+                pcall(AddPoint)
+              end
+            end)
+
+            task.spawn(function()
               pcall(RefreshRace)
             end)
 
@@ -17661,7 +17620,6 @@ if true then
                   end
 
                   RefreshPlayerData()
-                  pcall(AddPoint)
                   pcall(ensureCombatHaki)
 
                   if runtimeUI then
