@@ -2380,74 +2380,82 @@ if true then
                 until arg.Character.Humanoid.Health > 0
               end
 
+              local lastStatAllocationTick = 0
+
               AddPoint = function()
-                if LocalPlayer:FindFirstChild("Data") then
-                  local points = LocalPlayer.Data:FindFirstChild("Points")
+                local now4 = os.clock()
+                if (now4 - lastStatAllocationTick) < 1.5 then
+                  return
+                end
+                lastStatAllocationTick = now4
 
-                  if points then
-                    local num = tonumber(points.Value)
+                local data = LocalPlayer:FindFirstChild("Data")
+                local points = data and data:FindFirstChild("Points")
+                local stats = data and data:FindFirstChild("Stats")
+                local remaining = points and tonumber(points.Value)
 
-                    if num then
-                      if num <= 0 then
-                        return
-                      end
-                      local stats = LocalPlayer.Data:FindFirstChild("Stats")
+                if not stats or not remaining or remaining <= 0 then
+                  return
+                end
 
-                      if stats then
-                        local tbl9 = {Defense = 0, Melee = 0, Sword = 0}
+                local preferredOrder = {"Melee", "Defense", "Sword", "Gun", "Demon Fruit", "Blox Fruit"}
+                local orderedNames = {}
+                local seen = {}
 
-                        for _, v16 in stats:GetChildren() do
-                          if v16:FindFirstChild("Level") then
-                            tbl9[v16.Name] = v16.Level.Value
-                          end
-                        end
+                for _, statName in ipairs(preferredOrder) do
+                  local stat = stats:FindFirstChild(statName)
+                  if stat and stat:FindFirstChild("Level") then
+                    table.insert(orderedNames, statName)
+                    seen[statName] = true
+                  end
+                end
 
-                        local level = ScriptStorage.PlayerData.Level
+                -- Preserve any additional server-defined stat instead of silently dropping it.
+                for _, stat in ipairs(stats:GetChildren()) do
+                  if not seen[stat.Name] and stat:FindFirstChild("Level") then
+                    table.insert(orderedNames, stat.Name)
+                    seen[stat.Name] = true
+                  end
+                end
 
-                        if not level then
-                          if LocalPlayer.Data:FindFirstChild("Level") then
-                            level = LocalPlayer.Data.Level.Value or 0
-                          else
-                            level = 0
-                          end
-                        end
+                if #orderedNames == 0 then
+                  return
+                end
 
-                        local str4, n6, fn31
+                local plannedLevels = {}
+                for _, statName in ipairs(orderedNames) do
+                  local stat = stats:FindFirstChild(statName)
+                  local levelValue = stat and stat:FindFirstChild("Level")
+                  plannedLevels[statName] = tonumber(levelValue and levelValue.Value) or 0
+                end
 
-                        if tbl9.Defense < MaxLevel then
-                          if tbl9.Defense < (level / 80) then
-                            str4 = "Defense"
-                          elseif (MaxLevel - tbl9.Melee) < 100 then
-                            str4 = "Defense"
+                -- Spend a bounded batch in a lowest-level-first round robin so all exposed stats grow.
+                local batchSize = math.min(remaining, #orderedNames * 5)
+                for _ = 1, batchSize do
+                  local selectedName
+                  local selectedLevel
 
-                            fn31 = function()
-                              Remotes.CommF_:InvokeServer("AddPoint", str4, num)
-                            end
-
-                            pcall(fn31)
-                            return
-                          elseif tbl9.Melee < MaxLevel then
-                            str4 = "Melee"
-                          else
-                            str4 = "Sword"
-                          end
-                        elseif tbl9.Melee < MaxLevel then
-                          str4 = "Melee"
-                        else
-                          str4 = "Sword"
-                        end
-
-                        fn31 = function()
-                          Remotes.CommF_:InvokeServer("AddPoint", str4, num)
-                        end
-
-                        pcall(fn31)
-                        return
-                      end
-
-                      return
+                  for _, statName in ipairs(orderedNames) do
+                    local currentLevel = plannedLevels[statName] or 0
+                    if currentLevel < MaxLevel and (selectedLevel == nil or currentLevel < selectedLevel) then
+                      selectedName = statName
+                      selectedLevel = currentLevel
                     end
                   end
+
+                  if not selectedName then
+                    break
+                  end
+
+                  local ok = pcall(function()
+                    Remotes.CommF_:InvokeServer("AddPoint", selectedName, 1)
+                  end)
+                  if not ok then
+                    break
+                  end
+
+                  plannedLevels[selectedName] = (plannedLevels[selectedName] or 0) + 1
+                  task.wait(0.05)
                 end
               end
 
@@ -17653,6 +17661,7 @@ if true then
                   end
 
                   RefreshPlayerData()
+                  pcall(AddPoint)
                   pcall(ensureCombatHaki)
 
                   if runtimeUI then
