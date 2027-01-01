@@ -4618,10 +4618,6 @@ if true then
 
               local function getCurrentClaimQuest()
                 local playerGui = game.Players.LocalPlayer:FindFirstChild("PlayerGui")
-                if not playerGui then
-                  return nil, nil
-                end
-
                 -- RealKid/Banana both expose the authoritative quest through GuideData.
                 local guideModule = game:GetService("ReplicatedStorage"):FindFirstChild("GuideModule")
                 local guideData = guideModule and guideModule:FindFirstChild("GuideData")
@@ -4634,6 +4630,10 @@ if true then
                       return tostring(mobName):gsub("Military ", "Mil. "), tostring(info.CustomTitle or info.Name or "")
                     end
                   end
+                end
+
+                if not playerGui then
+                  return nil, nil
                 end
 
                 -- 1. Match RealKid's current HUD quest path.
@@ -4704,8 +4704,27 @@ if true then
 
               QuestController.GetCurrentClaimQuest = getCurrentClaimQuest
 
+              local function getExpectedQuestTarget(questId, questIndex)
+                if QuestController.CurrentQuestId ~= questId then
+                  return nil
+                end
+
+                local index = tonumber(questIndex) or QuestController.CurrentLevel
+                local quest = QuestController.CurrentQuests and QuestController.CurrentQuests[index]
+                if not quest or not quest.Task then
+                  return nil
+                end
+
+                for mobName in pairs(quest.Task) do
+                  return tostring(mobName):gsub("Military ", "Mil. ")
+                end
+
+                return nil
+              end
+
               QuestController.StartQuest = function(arg, arg2)
                 local result
+                local expectedTarget = getExpectedQuestTarget(arg, arg2)
                 for attempt = 1, 3 do
                   local ok, response = pcall(function()
                     return Remotes.CommF_:InvokeServer("StartQuest", arg, arg2)
@@ -4715,8 +4734,15 @@ if true then
                   end
 
                   task.wait(0.35)
-                  if getCurrentClaimQuest() then
-                    return result
+                  local claimedTarget = getCurrentClaimQuest()
+                  if claimedTarget then
+                    if not expectedTarget or questTargetMatches(claimedTarget, expectedTarget) then
+                      return result
+                    end
+
+                    -- Banana abandons a stale claim before retrying the requested quest.
+                    QuestController.AbandonQuest()
+                    task.wait(0.35)
                   end
                 end
                 return result

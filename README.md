@@ -14,6 +14,7 @@ Included in the local build:
 - automatic combat Haki activation for Buso and Observation, with active-state checks, retry throttling, `KenDisabled` handling, and the artifact-derived `Global.OM`/`CommE` path;
 - auto stat allocation follows the supplied RealKid `Fn_statsSetings` handlers: enabled `Defense`, `Melee`, `Sword`, `Gun`, and `Demon Fruit` entries are processed every `0.3` seconds using the supplied `Stats Value` default `1`;
 - level farming keeps the selected quest NPC as the island anchor, chooses the nearest matching live spawn, and refuses the global-spawn fallback while that quest anchor is active, so it cannot jump to a later island just because the local spawn has not streamed in yet;
+- quest claiming follows the Banana-style validation flow: GuideData is authoritative, a stale or wrong mob claim is abandoned before retrying, and the normal and underwater LevelFarm loops re-check the target before combat;
 - icon download from `https://raw.githubusercontent.com/vanan2005/Kaitun/main/1000383129.png` when the repository is public and the executor exposes `writefile` plus `getcustomasset` or `getsynasset`.
 
 Run after the repository and icon URL are publicly readable:
