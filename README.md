@@ -1,0 +1,19 @@
+# Cartoon Kaitun
+
+`Cartoon.lua` is a single-file Luau build based on the supplied Banana Kaitun source.
+
+Included in the local build:
+
+- level-farm target configured as `3000`;
+- Sea 1 quest-line gate at `700` and Sea 2 quest-line gate at `1500`, so travel waits for the current Sea boundary;
+- existing quest, sea travel, inventory, item, melee, Godhuman, boss, and hop controllers from the supplied base;
+- `CARTOON` HUD label and the supplied `1000383129.png` icon loader;
+- icon download from `https://raw.githubusercontent.com/vanan2005/Kaitun/main/1000383129.png` when the repository is public and the executor exposes `writefile` plus `getcustomasset` or `getsynasset`.
+
+Run after the repository and icon URL are publicly readable:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/vanan2005/Kaitun/main/Cartoon.lua"))()
+```
+
+The local source is not tested in Roblox or Delta here. The supplied base selects quests dynamically from `ReplicatedStorage.Quests`; the requested `2800` to `3000` segment is configured, but its exact current-game quest mapping and RealKid-specific quest names remain unverified.
