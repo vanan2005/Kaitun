@@ -10,10 +10,10 @@ Config = {
     IconFile = "Andepzai_1000383129.png",
     IconUrl = "https://raw.githubusercontent.com/vanan2005/Kaitun/main/1000383129.png",
     Team = "Pirates",
-    -- Provenance: Banana artifact Select Stats list and Auto Stats loop.
+    -- Provenance: RealKid artifact Stats tab and Fn_statsSetings handlers.
     SelectStats = {Melee = true, Defense = true, Sword = true, Gun = true, ["Demon Fruit"] = true},
-    -- Provenance: Banana artifact checks Data.Stats[stat].Level < 2800.
-    StatLevelCap = 2800,
+    -- Provenance: RealKid artifact Stats Value default.
+    StatPointBatch = 1,
     FastTween = true,
     AutoHop = false,
     HopWhenIdle = false,
@@ -2384,36 +2384,23 @@ if true then
                 until arg.Character.Humanoid.Health > 0
               end
 
-              AddPoint = function()
+              AddPoint = function(statName)
                 local data = LocalPlayer:FindFirstChild("Data")
                 local points = data and data:FindFirstChild("Points")
                 local stats = data and data:FindFirstChild("Stats")
-                local remaining = points and tonumber(points.Value)
+                local amount = tonumber(Config.StatPointBatch) or 1
 
-                if not stats or not remaining or remaining <= 0 then
+                if not stats or not points or tonumber(points.Value) <= 0 then
                   return
                 end
 
-                local statOrder = {"Melee", "Defense", "Sword", "Gun", "Demon Fruit"}
-                local statCap = tonumber(Config.StatLevelCap) or 2800
-
-                for _, statName in ipairs(statOrder) do
-                  if Config.SelectStats[statName] then
-                    local stat = stats:FindFirstChild(statName)
-                    local levelValue = stat and stat:FindFirstChild("Level")
-                    local statLevel = tonumber(levelValue and levelValue.Value) or 0
-
-                    if stat and levelValue and statLevel < statCap and tonumber(points.Value) > 0 then
-                      local ok = pcall(function()
-                        Remotes.CommF_:InvokeServer("AddPoint", statName, 9999)
-                      end)
-                      if not ok then
-                        return
-                      end
-                      task.wait(3)
-                    end
-                  end
+                if not Config.SelectStats[statName] or not stats:FindFirstChild(statName) then
+                  return
                 end
+
+                pcall(function()
+                  Remotes.CommF_:InvokeServer("AddPoint", statName, amount)
+                end)
               end
 
               GetLiveLevel = function()
@@ -17266,7 +17253,9 @@ if true then
             task.spawn(function()
               while not _G.Stop do
                 task.wait(0.3)
-                pcall(AddPoint)
+                for _, statName in ipairs({"Melee", "Defense", "Sword", "Gun", "Demon Fruit"}) do
+                  pcall(AddPoint, statName)
+                end
               end
             end)
 
