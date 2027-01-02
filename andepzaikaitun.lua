@@ -90,6 +90,114 @@ end
 
 -- Secret Quest. RealKidHub routes 115629–115881, WorldTeleporter 23325–23790.
 -- Moment handlers adapted from the supplied Zen Hub BF Main, lines 7159–12747.
+-- BananaKaitunFullSource_updated, MeleesController 11717–11747 and CDK Refresh.
+local Progression = {goal=350, blades={"Yama","Tushita"}}
+function Progression.number(value)
+    local n=tonumber(value)
+    if n and n>=0 and n<math.huge and n%1==0 then return n end
+end
+function Progression.merge(items,row)
+    if type(row)~="table" or type(row.Name)~="string" then return end
+    local item=items[row.Name]
+    if not item then items[row.Name]=table.clone(row) return end
+    for _,key in ipairs({"Mastery","Count","Amount"}) do
+        local n=Progression.number(row[key])
+        if n then item[key]=n end
+    end
+    if row.Type=="Sword" then item.Type="Sword" end
+end
+function Progression.tool(player,name)
+    if not player then return end
+    for _,container in ipairs({player.Character or false,player:FindFirstChild("Backpack") or false}) do
+        local tool=container and container:FindFirstChild(name)
+        if tool and tool:IsA("Tool") then return tool end
+    end
+end
+function Progression.read(storage,player,name)
+    local row=storage and storage.Backpack and storage.Backpack[name]
+    local tool=Progression.tool(player,name)
+    local level=tool and tool:FindFirstChild("Level")
+    local live=level and Progression.number(level.Value)
+    local saved=row and Progression.number(row.Mastery)
+    local mastery=live or saved
+    if live and row then row.Mastery=live end
+    return mastery, (tool~=nil or row~=nil)
+end
+function Progression.nextBlade(storage,player,config)
+    if not storage.HuntInventoryReady or storage.Backpack["Cursed Dual Katana"] then return end
+    local pending
+    for _,name in ipairs(Progression.blades) do
+        if config[name] then
+            local mastery,owned=Progression.read(storage,player,name)
+            if owned and (not mastery or mastery<Progression.goal) then
+                if mastery then return {name,mastery,Progression.goal} end
+                pending=pending or {name,nil,Progression.goal}
+            end
+        end
+    end
+    return pending
+end
+function Progression.ready(storage,player)
+    for _,name in ipairs(Progression.blades) do
+        local mastery=Progression.read(storage,player,name)
+        if not mastery or mastery<Progression.goal then return false end
+    end
+    return true
+end
+function Progression.weapon(storage,taskName,raid)
+    local blade=storage.ForceToUseSword
+    if not raid and taskName=="LevelFarm" and blade and blade[2] and blade[2]<blade[3] and Config[blade[1]] then
+        return blade[1]
+    end
+    return "Melee"
+end
+function Progression.describe(storage,player,name)
+    local mastery,owned=Progression.read(storage,player,name)
+    if mastery then return ("Mastery %d / %d"):format(mastery,Progression.goal) end
+    if owned then return "Đã có • Chờ mastery" end
+    if not storage or not storage.HuntInventoryReady then return "Chờ dữ liệu túi đồ" end
+    return name=="Yama" and "Sea 3 • 30 Elite" or "Sea 3 • Mở cửa và tìm Longma"
+end
+function Progression.equipped(player,name)
+    if name=="Melee" then return true end
+    local tool=player.Character and player.Character:FindFirstChildOfClass("Tool")
+    return tool~=nil and tool.Name==name and Config[name]==true
+end
+Progression.itemKeys={"CollectDrops","AutoSwanGlasses","AutoLeiAccessory","AutoTwinHooks","Yama","Tushita","CursedDualKatana","SoulGuitar"}
+function Progression.allItems()
+    for _,key in ipairs(Progression.itemKeys) do
+        if not Config[key] then return false end
+    end
+    return true
+end
+function Progression.toggleItems()
+    if Progression.allItems() and Progression.previous then
+        for key,value in pairs(Progression.previous) do Config[key]=value end
+        Progression.previous=nil
+        return
+    end
+    local enable=not Progression.allItems()
+    Progression.previous=enable and {} or nil
+    for _,key in ipairs(Progression.itemKeys) do
+        if enable then Progression.previous[key]=Config[key]==true end
+        Config[key]=enable
+    end
+end
+function Progression.styleNote(storage,prices,sea)
+    local styles=Progression.styles and Progression.styles[sea]
+    if not storage or not styles or not prices or not storage.MeleesLiveScanDone then return "Chờ dữ liệu võ" end
+    for _,name in ipairs(styles) do
+        local mastery=Progression.number((storage.Melees or {})[name])
+        local price=prices[name]
+        if not (storage.MeleesOwned or {})[name] and not (mastery and mastery>0) then
+            return "Võ tiếp theo • "..name
+        end
+        if not mastery or not price then return name.." • Chờ mastery" end
+        if mastery<price.NextLevelRequirement then return name.." • "..mastery.."/"..price.NextLevelRequirement end
+    end
+    return sea==3 and "Đã luyện xong chuỗi Godhuman" or "Đã đủ mastery ở Sea "..sea
+end
+
 local function createSecretEngine(localPlayer, FastAttack)
     local ReplicatedStorage=game:GetService("ReplicatedStorage")
     local VirtualInputManager=game:GetService("VirtualInputManager")
@@ -6550,6 +6658,30 @@ if true then
               for _,stat in ipairs({"Melee","Defense","Sword","Gun","Demon Fruit"}) do
                 row(stat,function() return Config.SelectStats[stat] end,function() Config.SelectStats[stat]=not Config.SelectStats[stat] end)
               end
+              for _,name in ipairs(Progression.blades) do
+                row(name,function() return Config[name] end,function() Config[name]=not Config[name] end,
+                  function() return Progression.describe(ScriptStorage,LocalPlayer,name) end)
+              end
+              for _,name in ipairs({"CursedDualKatana","SoulGuitar"}) do
+                local cdk=name=="CursedDualKatana"
+                local label=cdk and "Cursed Dual Katana" or "Soul Guitar"
+                row(label,function() return Config[name] end,function() Config[name]=not Config[name] end,function()
+                  local storage=ScriptStorage
+                  if not storage or not storage.HuntInventoryReady then return "Chờ dữ liệu túi đồ" end
+                  local bag=storage.Backpack or {}
+                  if bag[label] or (not cdk and bag["Skull Guitar"]) then return "Đã có" end
+                  if (tonumber((storage.PlayerData or {}).Level) or 0)<Config.MaxLevel then return "Cần cấp "..Config.MaxLevel end
+                  if not ((storage.MeleesOwned or {}).Godhuman or bag.Godhuman or (storage.Tools or {}).Godhuman or (tonumber((storage.Melees or {}).Godhuman) or 0)>0) then return "Cần Godhuman" end
+                  if cdk and not Progression.ready(storage,LocalPlayer) then return "Yama và Tushita cần 350 mastery" end
+                  if not cdk then return ("Ectoplasm %d/250 • Bones %d/500"):format(tonumber((bag.Ectoplasm or {}).Count) or 0,tonumber((bag.Bones or {}).Count) or 0) end
+                  return "Sea 3 • Thử thách CDK"
+                end)
+              end
+              row("Săn đủ 8 mục",Progression.allItems,Progression.toggleItems,
+                function() return "Đồ rơi, 3 boss, 2 kiếm, CDK, Guitar" end)
+              row("Lộ trình võ",function() return "Sea "..tostring(SeaIndex or "?") end,
+                function() if SetTask then SetTask("SideTask",Progression.styleNote(ScriptStorage,MeleePrices,SeaIndex)) end end,
+                function() return Progression.styleNote(ScriptStorage,MeleePrices,SeaIndex) end)
               local function paintAll() for _,paint in ipairs(paints) do paint() end end
               opener.Activated:Connect(function()
                 paintAll()
@@ -8352,6 +8484,7 @@ if true then
                         end
 
                         backpack[name2] = tbl10
+                        Progression.merge(backpack,v16)
                       end
                     end
                   end
@@ -8404,7 +8537,7 @@ if true then
                   for _, v16 in ipairs(response) do
                     if v16 then
                       if v16.Name then
-                        backpack[v16.Name] = backpack[v16.Name] or v16
+                        Progression.merge(backpack,v16)
                       end
                     end
                   end
@@ -13372,7 +13505,7 @@ if true then
 
                       if currentEnemy.Name ~= "Core" then
                         if CombatController.MAX_ATTACK_DURATION > mobStuckCounter or (enemyHumanoid.Health - enemyHumanoid.MaxHealth) ~= 0 then
-                          local weaponType = (ScriptStorage.ForceToUseSword and "Sword") or "Melee"
+                          local weaponType = Progression.weapon(ScriptStorage,CurrentTask,isRaid)
                           FunctionsHandler.LocalPlayerController.Methods.EquipTool:Call(weaponType)
 
                           if not isRaid then
@@ -13395,7 +13528,11 @@ if true then
                           end
 
                           if shouldLeave() then leaveCombat() return end
-                          FastAttack:Attack(currentEnemy, strict and targetMobName or nil, options.CheckQuest)
+                          if Progression.equipped(LocalPlayer,weaponType) then
+                            FastAttack:Attack(currentEnemy, strict and targetMobName or nil, options.CheckQuest)
+                          else
+                            _G.FastAttackTick=nil
+                          end
 
                           if os.time() ~= lastAttackTick then
                             lastAttackTick = os.time()
@@ -13431,7 +13568,7 @@ if true then
                               currentEnemy.HumanoidRootPart.CFrame = CFrame.new(oldPosition)
                             end
                           else
-                            local weaponType = (ScriptStorage.ForceToUseSword and "Sword") or "Melee"
+                            local weaponType = Progression.weapon(ScriptStorage,CurrentTask,isRaid)
                             FunctionsHandler.LocalPlayerController.Methods.EquipTool:Call(weaponType)
 
                             if not isRaid then
@@ -13453,7 +13590,11 @@ if true then
                             end
 
                             if shouldLeave() then leaveCombat() return end
+                            if Progression.equipped(LocalPlayer,weaponType) then
                             FastAttack:Attack(currentEnemy, strict and targetMobName or nil, options.CheckQuest)
+                          else
+                            _G.FastAttackTick=nil
+                          end
 
                             if os.time() ~= lastAttackTick then
                               lastAttackTick = os.time()
@@ -13470,7 +13611,7 @@ if true then
                           end
                         end
                       else
-                        local weaponType = (ScriptStorage.ForceToUseSword and "Sword") or "Melee"
+                        local weaponType = Progression.weapon(ScriptStorage,CurrentTask,isRaid)
                         FunctionsHandler.LocalPlayerController.Methods.EquipTool:Call(weaponType)
 
                         if not isRaid then
@@ -13492,7 +13633,11 @@ if true then
                         end
 
                         if shouldLeave() then leaveCombat() return end
-                        FastAttack:Attack(currentEnemy, strict and targetMobName or nil, options.CheckQuest)
+                        if Progression.equipped(LocalPlayer,weaponType) then
+                            FastAttack:Attack(currentEnemy, strict and targetMobName or nil, options.CheckQuest)
+                          else
+                            _G.FastAttackTick=nil
+                          end
 
                         if os.time() ~= lastAttackTick then
                           lastAttackTick = os.time()
@@ -13676,9 +13821,10 @@ if true then
               local function phase(level,cap,complete,sea)
                 if not Config.SecretQuest or level<2800 or level>=Config.MaxLevel then return end
                 if cap and cap>=Config.MaxLevel then
-                  if sea~=3 then return "return" end
+                  if sea==1 then return "return" end
                   return
                 end
+                if sea==2 then return end
                 if complete then return "replication" end
                 if cap and level<cap then return end
                 if sea~=1 then return "outbound" end
@@ -14220,7 +14366,7 @@ if true then
                   end
                 end
 
-                if level >= MaxLevel then
+                if level >= MaxLevel and SeaIndex==3 then
                   if (ScriptStorage.Backpack.Bones or {Count = 0}).Count >= 500 then
                     SetTask("MainTask", "Fragments Farming | Cake Prince | Dough King")
                     local cakePrince = ScriptStorage.Enemies["Cake Prince"]
@@ -15013,6 +15159,7 @@ if true then
             MeleeNPCCFrameFallbacks = {Electro = CFrame.new(-4607.82275, 872.542297, -1667.55688), ["Electric Claw"] = CFrame.new(-10371.6211, 331.301849, -10131.6211)}
             ElectricClawMansionCFrame = CFrame.new(-12547.71, 290.139008, -7487.06494)
             local tbl = {{"Black Leg", "Electro", "Fishman Karate"}, {"Black Leg", "Electro", "Fishman Karate", "Dragon Claw", "Superhuman", "Death Step", "Sharkman Karate"}, {"Black Leg", "Electro", "Fishman Karate", "Dragon Claw", "Superhuman", "Death Step", "Sharkman Karate", "Electric Claw", "Dragon Talon", "Godhuman"}}
+            Progression.styles=tbl
             local tbl9 = {}
 
             local function fn34(arg)
@@ -16422,7 +16569,9 @@ if true then
               return
             end)
 
+            local nextBladeSync,loadAfter=0,{}
             FunctionsHandler.MeleesController:RegisterMethod("Start", function()
+              if CurrentTask=="SecretQuest" or CurrentTask=="CursedDualKatana" or CurrentTask=="SoulGuitar" then return end
               if FunctionsHandler.RaidController then
                 if FunctionsHandler.RaidController.Initalized then
                   if FunctionsHandler.RaidController.Methods.IsLocked then
@@ -16596,53 +16745,22 @@ if true then
                 if v16 ~= "Buy" then
                   if v16 ~= "Mastery" then
                     ScriptStorage.TargetMelee = nil
-                    local forceToUseSword = nil
-
-                    for _, v18 in pairs(ScriptStorage.Backpack) do
-                      if v18.Type ~= "Sword" then
-                        forceToUseSword = nil
-                      else
-                        if v18.Name == "Yama" then
-                          MasteryRequirement = 350
-                        elseif v18.Name == "Tushita" then
-                          MasteryRequirement = 350
-                        else
-                          MasteryRequirement = 0
-                          if type(v18.Skill) == "table" then
-                            for _, v19 in pairs(v18.Skill) do
-                              MasteryRequirement = math.max(MasteryRequirement, tonumber(v19) or 0)
-                            end
-                          end
-                        end
-
-                        if v18.Mastery < MasteryRequirement then
-                          if v18.Name ~= "Yama" then
-                            if v18.Name ~= "Tushita" then
-                              forceToUseSword = nil
-                            else
-                              forceToUseSword = {v18.Name, v18.Mastery, MasteryRequirement}
-                              break
-                            end
-                          else
-                            forceToUseSword = {v18.Name, v18.Mastery, MasteryRequirement}
-                            break
-                          end
-                        else
-                          forceToUseSword = nil
-                        end
+                    local now=os.clock()
+                    if now>=nextBladeSync and (not ScriptStorage.HuntInventoryReady or ((Config.Yama or Config.Tushita) and not ScriptStorage.Backpack["Cursed Dual Katana"])) then
+                      nextBladeSync=now+20
+                      pcall(RefreshInventory)
+                    end
+                    if _G.Stop or CurrentTask=="SecretQuest" or CurrentTask=="CursedDualKatana" or CurrentTask=="SoulGuitar" then return end
+                    local goal=Progression.nextBlade(ScriptStorage,LocalPlayer,Config)
+                    ScriptStorage.ForceToUseSword=goal
+                    if goal then
+                      local name=goal[1]
+                      SetTask("SideTask",name.." • "..Progression.describe(ScriptStorage,LocalPlayer,name))
+                      if CurrentTask=="LevelFarm" and not Progression.tool(LocalPlayer,name) and now>=(loadAfter[name] or 0) then
+                        loadAfter[name]=now+8
+                        Remotes.CommF_:InvokeServer("LoadItem",name)
                       end
                     end
-
-                    ScriptStorage.ForceToUseSword = forceToUseSword
-
-                    if forceToUseSword then
-                      SetTask("SideTask", "Farming mastery for " .. (forceToUseSword[1] .. (" ( " .. (forceToUseSword[2] .. (" / " .. (forceToUseSword[3] .. " )"))))))
-                      if not ScriptStorage.Tools[forceToUseSword[1]] then
-                        Remotes.CommF_:InvokeServer("LoadItem", forceToUseSword[1])
-                        return
-                      end
-                    end
-
                     return
                   end
 
@@ -20288,7 +20406,7 @@ local function isDropAlreadyOwned(drop)
 
           FunctionsHandler.SoulGuitar:RegisterMethod("Refresh", function()
             if Config.SoulGuitar then
-              if ScriptStorage.PlayerData.Level < MaxLevel then
+              if not ScriptStorage.HuntInventoryReady or ScriptStorage.PlayerData.Level < Config.MaxLevel then
                 return
               end
 
@@ -20630,7 +20748,7 @@ local function isDropAlreadyOwned(drop)
 
           FunctionsHandler.CursedDualKatana:RegisterMethod("Refresh", function()
             if Config.CursedDualKatana then
-              if ScriptStorage.PlayerData.Level < MaxLevel then
+              if not ScriptStorage.HuntInventoryReady or ScriptStorage.PlayerData.Level < Config.MaxLevel then
                 return
               end
 
@@ -20659,21 +20777,18 @@ local function isDropAlreadyOwned(drop)
               end
 
               if backpack.Tushita then
-                if backpack.Tushita.Mastery < 350 then
+                if not Progression.ready(ScriptStorage,LocalPlayer) then
                   return
                 end
 
                 if backpack.Yama then
-                  if backpack.Yama.Mastery < 350 then
-                    return
-                  end
 
                   if SeaIndex ~= 3 then
                     return
                   end
                   local response = (CdkProgess or Remotes.CommF_:InvokeServer("CDKQuest", "Progress")) or "uwu"
 
-                  if response ~= "uwu" then
+                  if type(response) == "table" then
                     local map = workspace:FindFirstChild("Map")
                     local turtle = map and map:FindFirstChild("Turtle")
                     local cursed = turtle and turtle:FindFirstChild("Cursed")
@@ -20694,7 +20809,7 @@ local function isDropAlreadyOwned(drop)
                           for k, v15 in pairs(response) do
                             local exitTo = nil
 
-                            if k ~= "Opened" and k ~= "Finished" then
+                            if tbl[k] and type(v15)=="number" then
 
                               if v15 < 3 then
                                 ScriptStorage.CdkCache = {k, v15 + 1}
@@ -22205,7 +22320,7 @@ local function isDropAlreadyOwned(drop)
 
                   local character = LocalPlayer.Character
                   local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-                  if humanoid and humanoid.Sit then humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end
+                  if CurrentTask~="SecretQuest" and humanoid and humanoid.Sit then humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end
 
                   RefreshPlayerData()
                   pcall(ensureCombatHaki)
