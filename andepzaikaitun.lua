@@ -21,6 +21,14 @@ Config = {
     -- Provenance: RealKid artifact Stats tab and Fn_statsSetings handlers.
     SelectStats = {Melee = true, Defense = true, Sword = true, Gun = true, ["Demon Fruit"] = true},
     -- Provenance: RealKid artifact Stats Value default.
+    AutoStats = true,
+    AutoSwanGlasses = false, AutoLeiAccessory = false, AutoTwinHooks = false,
+    -- RealKid source: Auto_SwanGG, AutoKilo, TwinHook.
+    HuntGoals = {
+      {key="AutoSwanGlasses",item="Swan Glasses",boss="Don Swan",sea=2},
+      {key="AutoLeiAccessory",item="Lei",boss="Kilo Admiral",sea=3},
+      {key="AutoTwinHooks",item="Twin Hooks",boss="Captain Elephant",sea=3},
+    },
     StatPointBatch = 1,
     TaskFailureRetrySeconds = 3,
     DropAttemptTimeoutSeconds = 90,
@@ -49,9 +57,13 @@ Config = {
 do
   local options = getgenv().AndepzaiOptions
   if type(options) == "table" then
-    for _, key in ipairs({"CollectDrops", "Yama", "Tushita", "CursedDualKatana", "SoulGuitar", "AllowTrevorFruit", "AutoHop", "HopWhenIdle", "FpsBoost"}) do
+    for _, key in ipairs({"CollectDrops", "Yama", "Tushita", "CursedDualKatana", "SoulGuitar", "AllowTrevorFruit", "AutoHop", "HopWhenIdle", "FpsBoost", "AutoStats", "AutoSwanGlasses", "AutoLeiAccessory", "AutoTwinHooks"}) do
       if type(options[key]) == "boolean" then Config[key] = options[key] end
     end
+    if type(options.SelectStats)=="table" then
+      for stat in pairs(Config.SelectStats) do Config.SelectStats[stat]=options.SelectStats[stat]==true end
+    end
+    if table.find({1,5,10,25,50},options.StatPointBatch) then Config.StatPointBatch=options.StatPointBatch end
   end
 end
 -- Safe initialization & Environment Polyfills
@@ -946,6 +958,91 @@ if true then
 
             local ScreenGui = createUIElement("ScreenGui", {Name = "Andepzai_HUD", Parent = playerGui, DisplayOrder = 999999, IgnoreGuiInset = true, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling})
             if genv2 and type(genv2) == "table" and genv2.Andepzai then genv2.Andepzai.HUD = ScreenGui end
+            do
+            local function installHuntPanel()
+              local rgb, offset = Color3.fromRGB, UDim2.fromOffset
+              local gold, ink, white = rgb(255,221,49),rgb(13,17,28),rgb(240,245,255)
+              local function make(class, parent, props)
+                props.Parent=parent
+                local node=createUIElement(class,props)
+                return node
+              end
+              local function round(node,r)
+                make("UICorner",node,{CornerRadius=UDim.new(0,r)})
+              end
+              local function button(parent,label,size,pos,z)
+                local b=make("TextButton",parent,{Size=size,Position=pos,Text=label,Font=Enum.Font.GothamBold,
+                  TextSize=13,BackgroundColor3=rgb(33,41,59),TextColor3=white,ZIndex=z,AutoButtonColor=true})
+                round(b,10)
+                return b
+              end
+              local opener=button(ScreenGui,"ĐỒ +",offset(60,36),UDim2.new(1,-70,0.32,0),310)
+              opener.BackgroundColor3=gold
+              opener.TextColor3=ink
+              local panel=make("Frame",ScreenGui,{Name="ItemHunt",AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-10,0.5,0),
+                Size=UDim2.new(1,-20,0.82,0),Visible=false,BackgroundColor3=ink,ZIndex=320,ClipsDescendants=true})
+              round(panel,16)
+              make("UISizeConstraint",panel,{MaxSize=Vector2.new(318,530)})
+              make("UIStroke",panel,{Color=gold,Transparency=0.55})
+              make("TextLabel",panel,{Text="KAITUN   /   TRANG BỊ",Font=Enum.Font.GothamBold,TextSize=15,TextColor3=gold,
+                TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,Size=UDim2.new(1,-68,0,48),Position=offset(16,0),ZIndex=321})
+              local close=button(panel,"×",offset(38,36),UDim2.new(1,-46,0,6),322)
+              local list=make("ScrollingFrame",panel,{Size=UDim2.new(1,-18,1,-60),Position=offset(10,50),BackgroundTransparency=1,
+                BorderSizePixel=0,ScrollBarThickness=3,ScrollBarImageColor3=gold,CanvasSize=offset(0,0),
+                AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollingDirection=Enum.ScrollingDirection.Y,ZIndex=321})
+              make("UIListLayout",list,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
+              local paints={}
+              local function row(label,get,act,note)
+                local b=button(list,"",UDim2.new(1,-7,0,note and 54 or 42),offset(0,0),322)
+                b.LayoutOrder=#paints+1
+                local function paint()
+                  local value=get()
+                  local on=value==true
+                  b.BackgroundColor3=on and rgb(61,53,24) or rgb(31,39,56)
+                  b.TextColor3=on and gold or white
+                  b.Text=label.."    ·    "..(on and "BẬT" or value==false and "TẮT" or tostring(value))..(note and ("\n"..note()) or "")
+                end
+                table.insert(paints,paint)
+                b.Activated:Connect(function() act() paint() end)
+              end
+              for _,goal in ipairs(Config.HuntGoals) do
+                row(goal.item,function() return Config[goal.key] end,function()
+                  Config[goal.key]=not Config[goal.key]
+                  goal.note=nil
+                end,function()
+                  local storage=ScriptStorage
+                  if storage and ((storage.Backpack or {})[goal.item] or (storage.Tools or {})[goal.item]) then return "Đã có" end
+                  if Config[goal.key] and (not storage or not storage.HuntInventoryReady) then return "Chờ dữ liệu túi đồ" end
+                  return goal.note or ("Sea "..goal.sea.."  /  "..goal.boss)
+                end)
+              end
+              row("Tự cộng điểm",function() return Config.AutoStats end,function() Config.AutoStats=not Config.AutoStats end)
+              row("Điểm mỗi lần",function() return Config.StatPointBatch end,function()
+                local choices={1,5,10,25,50}
+                Config.StatPointBatch=choices[((table.find(choices,Config.StatPointBatch) or 0)%#choices)+1]
+              end)
+              for _,stat in ipairs({"Melee","Defense","Sword","Gun","Demon Fruit"}) do
+                row(stat,function() return Config.SelectStats[stat] end,function() Config.SelectStats[stat]=not Config.SelectStats[stat] end)
+              end
+              local function paintAll() for _,paint in ipairs(paints) do paint() end end
+              opener.Activated:Connect(function()
+                paintAll()
+                opener.Visible=false
+                panel.Visible=true
+                panel.Position=UDim2.new(1,330,0.5,0)
+                tweenUI(panel,{Position=UDim2.new(1,-10,0.5,0)},HUD_THEME.Quick)
+              end)
+              close.Activated:Connect(function() panel.Visible=false opener.Visible=true end)
+              task.spawn(function()
+                while panel.Parent and ScreenGui.Parent do
+                  if panel.Visible then paintAll() end
+                  task.wait(1)
+                end
+              end)
+            end
+            local installed, installError=pcall(installHuntPanel)
+            if not installed then warn("[Kaitun] ItemHunt UI",installError) end
+            end
 
             local BlurEffect = createUIElement("BlurEffect", {Name = "AndepzaiBlur", Parent = Lighting_, Size = 0})
             local n4, n5
@@ -2383,6 +2480,7 @@ if true then
               end
 
               AddPoint = function(statName)
+                if not Config.AutoStats or _G.Stop then return false end
                 local data = LocalPlayer:FindFirstChild("Data")
                 local points = data and data:FindFirstChild("Points")
                 local stats = data and data:FindFirstChild("Stats")
@@ -2580,6 +2678,7 @@ if true then
               end
 
               local function fn33()
+                local inventoryOK = false
                 local backpack = {}
 
                 if not ItemId then
@@ -2786,8 +2885,10 @@ if true then
                       end
                     end
                   end
+                  inventoryOK = true
                 end)
 
+                ScriptStorage.HuntInventoryReady = inventoryOK
                 ScriptStorage.Backpack = backpack
               end
 
@@ -3501,7 +3602,7 @@ if true then
               TasksOrder = {"CannonBuyController", "MeleeBuyController", "SpecialBossesTask", "RaidController",
                 "Trevor", "UtillyItemsActivitation", "ColosseumPuzzle", "ThirdSeaPuzzle", "PirateRaid",
                 "SecondSeaPuzzle", "CollectDrops", "Yama", "Tushita", "CursedDualKatana", "SoulGuitar",
-                "BossesTask", "LevelFarm"}
+                "ItemHunt", "BossesTask", "LevelFarm"}
 
               MaxLevel = tonumber(Config.MaxLevel) or 3000
               placeId = game.PlaceId
@@ -8511,6 +8612,76 @@ if true then
             FunctionsHandler.BossesTask:Register()
             FunctionsHandler.SpecialBossesTask:Register()
             FunctionsHandler.CollectDrops:Register()
+            -- Targets from RealKid Auto_SwanGG, AutoKilo and TwinHook. No forced travel.
+            FunctionsHandler.ItemHunt:Register()
+            do
+              local retry, scanAt, cursor, inventoryAt = {}, 0, 1, 0
+              local function owns(goal)
+                local char = LocalPlayer.Character
+                return (ScriptStorage.Backpack or {})[goal.item] or (ScriptStorage.Tools or {})[goal.item]
+                  or (char and char:FindFirstChild(goal.item))
+              end
+              local function eligible(goal)
+                return Config[goal.key] and goal.sea == SeaIndex and ScriptStorage.HuntInventoryReady and not owns(goal)
+              end
+              FunctionsHandler.ItemHunt:RegisterMethod("Refresh", function()
+                if os.clock() < scanAt then return end
+                scanAt = os.clock() + 2
+                local goals = Config.HuntGoals
+                if not ScriptStorage.HuntInventoryReady and os.clock() >= inventoryAt then
+                  for _, g in ipairs(goals) do
+                    if Config[g.key] and g.sea == SeaIndex then
+                      inventoryAt = os.clock() + 20
+                      pcall(RefreshInventory)
+                      break
+                    end
+                  end
+                end
+                for offset = 0, #goals - 1 do
+                  local i = (cursor + offset - 1) % #goals + 1
+                  local goal = goals[i]
+                  if eligible(goal) and os.clock() >= (retry[goal.key] or 0) then
+                    local enemy = CombatController.FindLiveTarget(goal.boss)
+                    if enemy then
+                      if goal.key == "AutoSwanGlasses" and not FunctionsHandler.Trevor:Get("IsCompleted") then
+                        retry[goal.key] = os.clock() + 30
+                        if Remotes.CommF_:InvokeServer("TalkTrevor", "1") ~= 0 then
+                          goal.note = "Cần mở cửa Trevor"
+                          continue
+                        end
+                        FunctionsHandler.Trevor:Set("IsCompleted", true)
+                      end
+                      cursor = i % #goals + 1
+                      return {goal = goal, enemy = enemy}
+                    end
+                  end
+                end
+              end)
+              FunctionsHandler.ItemHunt:RegisterMethod("Start", function(job)
+                local goal, enemy = job.goal, job.enemy
+                local deadline = os.clock() + 12
+                local function stopped()
+                  return not eligible(goal) or os.clock() >= deadline or enemy.Name ~= goal.boss
+                    or not enemy.Parent or enemy.Parent ~= Services.Workspace:FindFirstChild("Enemies")
+                    or not CombatController.GetAliveMob(enemy)
+                end
+                if stopped() then return end
+                retry[goal.key] = os.clock() + 20
+                goal.note = "Đang săn"
+                SetTask("MainTask", goal.item .. " • " .. goal.boss)
+                local ok, err = pcall(CombatController.Attack, goal.boss, nil, nil, nil,
+                  {TargetInstance=enemy, StrictTarget=true, StopCondition=stopped})
+                goal.note = nil
+                _G.FastAttackTick = nil
+                if not ok then error(err) end
+                if not enemy.Parent or not CombatController.GetAliveMob(enemy) then
+                  retry[goal.key] = os.clock() + 15
+                  task.delay(1, function() if not _G.Stop then pcall(RefreshInventory) end end)
+                end
+              end)
+            end
+
+
             FunctionsHandler.UtillyItemsActivitation:Register()
 
             local function calculateTweenSpeed()
