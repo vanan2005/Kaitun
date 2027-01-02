@@ -6872,15 +6872,26 @@ if true then
                 local RegisterAttack = require(net3):RemoteEvent("RegisterAttack", true)
                 local RegisterHit = require(net3):RemoteEvent("RegisterHit", true)
 
-                local function attack()
+                local function attack(_, locked, expected)
                   local hitTargets = {}
 
-                  for _, bladeHit in ipairs(GetAllBladeHits()) do
-                    table.insert(hitTargets, bladeHit)
-                  end
+                  if expected then
+                    local folder = Services.Workspace:FindFirstChild("Enemies")
+                    if not folder or not locked or locked.Parent ~= folder or locked.Name ~= expected then return end
+                    local hum, root = CombatController.GetAliveMob(locked)
+                    local character = LocalPlayer.Character
+                    local playerRoot = character and character:FindFirstChild("HumanoidRootPart")
+                    if not hum or not playerRoot or (root.Position - playerRoot.Position).Magnitude > 75 then return end
+                    hitTargets[1] = locked
+                  else
+                    for _, bladeHit in ipairs(GetAllBladeHits()) do
+                      table.insert(hitTargets, bladeHit)
+                    end
 
-                  for _, playerHit in ipairs(Getplayerhit()) do
-                    table.insert(hitTargets, playerHit)
+                    for _, playerHit in ipairs(Getplayerhit()) do
+                      table.insert(hitTargets, playerHit)
+                    end
+
                   end
 
                   if #hitTargets ~= 0 then
@@ -6927,7 +6938,7 @@ if true then
 
                       if (os.clock() - fastAttackTick) < 0.35 then
                         pcall(function()
-                          tbl11:Attack()
+                          tbl11:Attack(FastAttack.Locked, FastAttack.Expected)
                         end)
 
                         task.wait(0.025)
@@ -6941,7 +6952,9 @@ if true then
                 end)
               end)
 
-              FastAttack.Attack = function()
+              FastAttack.Attack = function(_, enemy, expected)
+                FastAttack.Locked = expected and enemy or nil
+                FastAttack.Expected = expected
                 _G.FastAttackTick = os.clock()
                 _G.FastAttack = os.time()
                 lastIdleTick = os.time()
@@ -7628,6 +7641,22 @@ if true then
                 return mob
               end
 
+              CombatController.FindLiveTarget = function(name)
+                local folder = Services.Workspace:FindFirstChild("Enemies")
+                if not folder then return nil end
+                local chosen, best = nil, math.huge
+                for _, mob in ipairs(folder:GetChildren()) do
+                  if mob.Name == name and not mob:FindFirstChild("Ignored") and (tonumber(mob:GetAttribute("FailureCount")) or 0) < 3 then
+                    local _, root = CombatController.GetAliveMob(mob)
+                    if root then
+                      local distance = CaculateDistance(root.Position)
+                      if distance < best then chosen, best = mob, distance end
+                    end
+                  end
+                end
+                return chosen
+              end
+
               CombatController.Search = function(mobNamesList)
                 local foundEnemies = {}
                 local hasFound = false
@@ -7961,9 +7990,14 @@ if true then
                     end
 
                     if not currentEnemy and not options.FarmAnchor then
-                      currentEnemy = CombatController.Search({targetMobName})
+                      if options.StrictTarget then
+                        _G.FastAttackTick = nil
+                        currentEnemy = CombatController.FindLiveTarget(targetMobName)
+                      else
+                        currentEnemy = CombatController.Search({targetMobName})
+                      end
                     end
-                    if not currentEnemy and not options.FarmAnchor then
+                    if not currentEnemy and not options.FarmAnchor and not options.StrictTarget then
                       local firstNearby = GetMonAsSortedRange()[1]
                       if firstNearby and firstNearby:FindFirstChild("HumanoidRootPart") then
                         local pos = firstNearby.HumanoidRootPart.Position
@@ -8081,6 +8115,13 @@ if stopCondition and stopCondition() then
                       break
                     end
 
+                    if options.StrictTarget and (currentEnemy.Name ~= targetMobName or not currentEnemy.Parent
+                        or currentEnemy.Parent ~= Services.Workspace:FindFirstChild("Enemies") or not CombatController.GetAliveMob(currentEnemy)) then
+                      _G.FastAttackTick = nil
+                      TweenController.Hovering = false
+                      TweenController.HoverCFrame = nil
+                      return
+                    end
                     local enemyHumanoid = currentEnemy:FindFirstChild("Humanoid")
                     local enemyRootPart = currentEnemy:FindFirstChild("HumanoidRootPart")
 
@@ -8238,7 +8279,7 @@ if stopCondition and stopCondition() then
                             end
                           end
 
-                          FastAttack:Attack(currentEnemy)
+                          FastAttack:Attack(currentEnemy, options.StrictTarget and targetMobName or nil)
 
                           if os.time() ~= lastAttackTick then
                             lastAttackTick = os.time()
@@ -8295,7 +8336,7 @@ if stopCondition and stopCondition() then
                               end
                             end
 
-                            FastAttack:Attack(currentEnemy)
+                            FastAttack:Attack(currentEnemy, options.StrictTarget and targetMobName or nil)
 
                             if os.time() ~= lastAttackTick then
                               lastAttackTick = os.time()
@@ -8333,7 +8374,7 @@ if stopCondition and stopCondition() then
                           end
                         end
 
-                        FastAttack:Attack(currentEnemy)
+                        FastAttack:Attack(currentEnemy, options.StrictTarget and targetMobName or nil)
 
                         if os.time() ~= lastAttackTick then
                           lastAttackTick = os.time()
@@ -12017,7 +12058,7 @@ if stopCondition and stopCondition() then
                 local count = tonumber(text:match("%d+%s*/%s*(%d+)") or text:match("defeat%s+(%d+)%s+")) or required
                 if questTargetMatches(target, "Swan Pirate") or questTargetMatches(text, "Swan Pirate") then
                   if not count or count == 50 then
-                    CombatController.Attack("Swan Pirate")
+                    CombatController.Attack("Swan Pirate", nil, nil, nil, {StrictTarget=true, CheckQuest=true})
                     return
                   end
                 end
