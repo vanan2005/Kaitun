@@ -4246,8 +4246,8 @@ if true then
                   local questData = ok and guide and guide.Data and guide.Data.QuestData
                   local info = questData and questData.Info
                   if info and type(info.Task)=="table" then
-                    for mobName in pairs(info.Task) do
-                      return tostring(mobName):gsub("Military ", "Mil. "), tostring(info.CustomTitle or info.Name or "")
+                    for mobName, required in pairs(info.Task) do
+                      return tostring(mobName):gsub("Military ", "Mil. "), tostring(info.CustomTitle or info.Name or ""), tonumber(required)
                     end
                   end
                 end
@@ -4297,7 +4297,7 @@ if true then
                   if targetText and targetText ~= "" then
                     local cleanName = targetText:gsub("%s*%b()", ""):gsub("^%s*(.-)%s*$", "%1")
                     local formattedName = string.gsub(cleanName, "Military ", "Mil. ")
-                    return formattedName, headerText or cleanName
+                    return formattedName, descText or headerText or cleanName
                   end
                 end
 
@@ -4343,6 +4343,7 @@ if true then
               QuestController.StartQuest = function(arg, arg2)
                 local result
                 local expectedTarget = getExpectedQuestTarget(arg, arg2)
+                if arg == "BartiloQuest" then expectedTarget = "Swan Pirate" end
                 if expectedTarget then
                   local currentTarget = getCurrentClaimQuest()
                   if currentTarget and questTargetMatches(currentTarget, expectedTarget) then
@@ -4370,6 +4371,7 @@ if true then
                       return result, false
                     end
 
+                    if arg == "BartiloQuest" then return result, false end
                     -- Banana abandons a stale claim before retrying the requested quest.
                     QuestController.AbandonQuest()
                     task.wait(0.35)
@@ -12008,12 +12010,16 @@ if stopCondition and stopCondition() then
               end
 
               SetTask("MainTask", "Auto Bartilo Quest - Defeating 50x Swan Pirate")
-              local currentClaimQuest, v15 = QuestController:GetCurrentClaimQuest()
-
-              if currentClaimQuest then
-                if string.find(v15, "50") then
-                  CombatController.Attack("Swan Pirate")
-                  return
+              local target, title, required = QuestController:GetCurrentClaimQuest()
+              if target then
+                -- The normal level quest shares this mob. A missing title is not a mismatch.
+                local text = tostring(title or ""):gsub("<[^>]+>", ""):lower()
+                local count = tonumber(text:match("%d+%s*/%s*(%d+)") or text:match("defeat%s+(%d+)%s+")) or required
+                if questTargetMatches(target, "Swan Pirate") or questTargetMatches(text, "Swan Pirate") then
+                  if not count or count == 50 then
+                    CombatController.Attack("Swan Pirate")
+                    return
+                  end
                 end
                 QuestController.AbandonQuest()
                 return
