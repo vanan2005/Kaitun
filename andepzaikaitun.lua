@@ -6872,11 +6872,12 @@ if true then
                 local RegisterAttack = require(net3):RemoteEvent("RegisterAttack", true)
                 local RegisterHit = require(net3):RemoteEvent("RegisterHit", true)
 
-                local function attack(_, locked, expected)
+                local function attack(_, locked, expected, checkQuest)
                   local hitTargets = {}
 
                   if expected then
                     local folder = Services.Workspace:FindFirstChild("Enemies")
+                    if checkQuest and not questTargetMatches(QuestController:GetCurrentClaimQuest(), expected) then return end
                     if not folder or not locked or locked.Parent ~= folder or locked.Name ~= expected then return end
                     local hum, root = CombatController.GetAliveMob(locked)
                     local character = LocalPlayer.Character
@@ -6938,7 +6939,7 @@ if true then
 
                       if (os.clock() - fastAttackTick) < 0.35 then
                         pcall(function()
-                          tbl11:Attack(FastAttack.Locked, FastAttack.Expected)
+                          tbl11:Attack(FastAttack.Locked, FastAttack.Expected, FastAttack.CheckQuest)
                         end)
 
                         task.wait(0.025)
@@ -6952,7 +6953,8 @@ if true then
                 end)
               end)
 
-              FastAttack.Attack = function(_, enemy, expected)
+              FastAttack.Attack = function(_, enemy, expected, checkQuest)
+                FastAttack.CheckQuest = checkQuest
                 FastAttack.Locked = expected and enemy or nil
                 FastAttack.Expected = expected
                 _G.FastAttackTick = os.clock()
@@ -7912,6 +7914,11 @@ if true then
                 local mobList = (type(targetInput) == "string" and {targetInput}) or targetInput or {}
                 local maxDist = tonumber(maxSearchDistance) or 500
                 local options = combatOptions or {}
+                local strict = options.StrictTarget or options.CheckQuest
+                if strict then
+                  _G.FastAttackTick = nil
+                  FastAttack.Locked, FastAttack.Expected, FastAttack.CheckQuest = nil, nil, nil
+                end
                 local allowBring = (options.AllowBring == true)
                 local isRaid = CombatController.IsRaidActive()
                 local firstMob = mobList[1]
@@ -7936,6 +7943,7 @@ if true then
 
                 for _, mobEntry in ipairs(mobList) do
                   local targetMobName = tostring(mobEntry)
+                  if options.CheckQuest and not questTargetMatches(GetCurrentClaimQuest(), targetMobName) then return end
                   local currentEnemy = nil
                   local bringSession = nil
 
@@ -7990,14 +7998,13 @@ if true then
                     end
 
                     if not currentEnemy and not options.FarmAnchor then
-                      if options.StrictTarget then
-                        _G.FastAttackTick = nil
+                      if strict then
                         currentEnemy = CombatController.FindLiveTarget(targetMobName)
                       else
                         currentEnemy = CombatController.Search({targetMobName})
                       end
                     end
-                    if not currentEnemy and not options.FarmAnchor and not options.StrictTarget then
+                    if not currentEnemy and not options.FarmAnchor and not strict then
                       local firstNearby = GetMonAsSortedRange()[1]
                       if firstNearby and firstNearby:FindFirstChild("HumanoidRootPart") then
                         local pos = firstNearby.HumanoidRootPart.Position
@@ -8044,41 +8051,29 @@ if true then
                     CombatController.RefreshBringTargets(targetMobName, bringSession)
                   end
 
-                  local stopCondition = nil
-                  if options.StopCondition then
-                    stopCondition = function()
-                      if options.StopCondition() then
-                        CombatController.ReleaseGrab(currentEnemy)
-                        if bringSession and bringSession.Mobs then
-                          for _, mob in ipairs(bringSession.Mobs) do
-                            CombatController.ReleaseGrab(mob)
-                          end
-                        end
-                        return true
-                      end
-                      return false
+                  local stopCondition = options.StopCondition
+                  local yieldAt = os.clock() + 6
+                  local mobAttackDuration, mobStuckCounter = 0, 0
+                  local function shouldLeave()
+                    if _G.Stop or (CurrentTask == "LevelFarm" and os.clock() >= yieldAt) then return true end
+                    if strict and (not currentEnemy.Parent or currentEnemy.Parent ~= Services.Workspace:FindFirstChild("Enemies")
+                        or currentEnemy.Name ~= targetMobName or not CombatController.GetAliveMob(currentEnemy)) then return true end
+                    if options.CheckQuest and not questTargetMatches(GetCurrentClaimQuest(), targetMobName) then return true end
+                    return stopCondition and stopCondition()
+                  end
+                  local function leaveCombat()
+                    _G.FastAttackTick = nil
+                    FastAttack.Locked, FastAttack.Expected, FastAttack.CheckQuest = nil, nil, nil
+                    TweenController.Hovering = false
+                    TweenController.HoverCFrame = nil
+                    CombatController.ReleaseGrab(currentEnemy)
+                    for _, mob in ipairs((bringSession and bringSession.Mobs) or {}) do
+                      if mob ~= currentEnemy then CombatController.ReleaseGrab(mob) end
                     end
                   end
 
-                  local yieldAt = os.clock()+6
-                local mobAttackDuration = 0
-                  local mobStuckCounter = 0
-
                   while true do
-                    if _G.Stop then
-                      return
-                    end
-
-                    if CurrentTask=="LevelFarm" and os.clock()>=yieldAt then
-  CombatController.ReleaseGrab(currentEnemy)
-  for _,mob in ipairs((bringSession and bringSession.Mobs) or {}) do CombatController.ReleaseGrab(mob) end
-  TweenController.Hovering=false
-  TweenController.HoverCFrame=nil
-  return
-end
-if stopCondition and stopCondition() then
-                      return
-                    end
+                    if shouldLeave() then leaveCombat() return end
 
                     if MeleeEquipBusyName then
                       TweenController.ClearGhost()
@@ -8103,41 +8098,11 @@ if stopCondition and stopCondition() then
                       return
                     end
 
-                    if options.CheckQuest and not questTargetMatches(GetCurrentClaimQuest(), firstMob) then
-                      CombatController.ReleaseGrab(currentEnemy)
-                      if bringSession and bringSession.Mobs then
-                        for _, mob in ipairs(bringSession.Mobs) do
-                          CombatController.ReleaseGrab(mob)
-                        end
-                      end
-                      TweenController.Hovering = false
-                      TweenController.HoverCFrame = nil
-                      break
-                    end
-
-                    if options.StrictTarget and (currentEnemy.Name ~= targetMobName or not currentEnemy.Parent
-                        or currentEnemy.Parent ~= Services.Workspace:FindFirstChild("Enemies") or not CombatController.GetAliveMob(currentEnemy)) then
-                      _G.FastAttackTick = nil
-                      TweenController.Hovering = false
-                      TweenController.HoverCFrame = nil
-                      return
-                    end
                     local enemyHumanoid = currentEnemy:FindFirstChild("Humanoid")
                     local enemyRootPart = currentEnemy:FindFirstChild("HumanoidRootPart")
 
                     if not enemyHumanoid or enemyHumanoid.Health <= 0 then
                       CombatController.ReleaseGrab(currentEnemy)
-
-                      if options.CheckQuest and not questTargetMatches(GetCurrentClaimQuest(), firstMob) then
-                        if bringSession and bringSession.Mobs then
-                          for _, mob in ipairs(bringSession.Mobs) do
-                            CombatController.ReleaseGrab(mob)
-                          end
-                        end
-                        TweenController.Hovering = false
-                        TweenController.HoverCFrame = nil
-                        break
-                      end
 
                       local nextTarget = nil
                       if not disableBring then
@@ -8208,14 +8173,9 @@ if stopCondition and stopCondition() then
                       local tweenStartTime = os.clock()
 
                       while CaculateDistance(hoverTargetCFrame) > 150 and (os.clock() - tweenStartTime) < tweenTimeout do
-                        if CurrentTask=="LevelFarm" and os.clock()>=yieldAt then
-  CombatController.ReleaseGrab(currentEnemy)
-  for _,mob in ipairs((bringSession and bringSession.Mobs) or {}) do CombatController.ReleaseGrab(mob) end
-  TweenController.Hovering=false
-  TweenController.HoverCFrame=nil
-  return
-end
-if stopCondition and stopCondition() then
+                        if shouldLeave() then
+                          leaveCombat()
+                          if strict then stopTween(false) end
                           return
                         end
 
@@ -8279,7 +8239,8 @@ if stopCondition and stopCondition() then
                             end
                           end
 
-                          FastAttack:Attack(currentEnemy, options.StrictTarget and targetMobName or nil)
+                          if shouldLeave() then leaveCombat() return end
+                          FastAttack:Attack(currentEnemy, strict and targetMobName or nil, options.CheckQuest)
 
                           if os.time() ~= lastAttackTick then
                             lastAttackTick = os.time()
@@ -8336,7 +8297,8 @@ if stopCondition and stopCondition() then
                               end
                             end
 
-                            FastAttack:Attack(currentEnemy, options.StrictTarget and targetMobName or nil)
+                            if shouldLeave() then leaveCombat() return end
+                            FastAttack:Attack(currentEnemy, strict and targetMobName or nil, options.CheckQuest)
 
                             if os.time() ~= lastAttackTick then
                               lastAttackTick = os.time()
@@ -8374,7 +8336,8 @@ if stopCondition and stopCondition() then
                           end
                         end
 
-                        FastAttack:Attack(currentEnemy, options.StrictTarget and targetMobName or nil)
+                        if shouldLeave() then leaveCombat() return end
+                        FastAttack:Attack(currentEnemy, strict and targetMobName or nil, options.CheckQuest)
 
                         if os.time() ~= lastAttackTick then
                           lastAttackTick = os.time()
@@ -9177,33 +9140,17 @@ if stopCondition and stopCondition() then
                       end
                     end
 
-                    local v16, v17 = GetCurrentClaimQuest()
-
-                    if v16 then
-                      if string.find(v17, "Cookie") then
-                        CombatController.Attack("Cookie Crafter", nil, nil, nil, {AllowBring = true, CheckQuest = true})
-                        Remotes.CommF_:InvokeServer("CakePrinceSpawner")
-                        return
-                      end
-
-                      if not string.find(v17, "Cake") then
-                        if not string.find(v17, "Guard") then
-                          if not string.find(v17, "Baker") then
-                            if not string.find(v17, "Baking") then
-                              QuestController.AbandonQuest()
-                              task.wait(0.5)
-                              return
-                            end
-                          end
-
-                          CombatController.Attack("Baking Staff", nil, nil, nil, {AllowBring = true, CheckQuest = true})
+                    local active = GetCurrentClaimQuest()
+                    if active then
+                      for _, mob in ipairs({"Cookie Crafter", "Baking Staff", "Cake Guard", "Head Baker"}) do
+                        if questTargetMatches(active, mob) then
+                          CombatController.Attack(mob, nil, nil, nil, {AllowBring = true, CheckQuest = true})
                           Remotes.CommF_:InvokeServer("CakePrinceSpawner")
                           return
                         end
                       end
-
-                      CombatController.Attack("Cake Guard", nil, nil, nil, {AllowBring = true, CheckQuest = true})
-                      Remotes.CommF_:InvokeServer("CakePrinceSpawner")
+                      QuestController.AbandonQuest()
+                      task.wait(0.5)
                       return
                     end
 
@@ -9270,8 +9217,8 @@ if stopCondition and stopCondition() then
                     CurrentClaimQuest3 = GetCurrentClaimQuest(true)
 
                     if CurrentClaimQuest3 then
-                      if string.find(CurrentClaimQuest3, "Demonic") then
-                        CombatController.Attack({"Reborn Skeleton", "Living Zombie", "Demonic Soul", "Posessed Mummy"}, nil, nil, nil, {AllowBring = true})
+                      if questTargetMatches(CurrentClaimQuest3, "Demonic Soul") then
+                        CombatController.Attack("Demonic Soul", nil, nil, nil, {AllowBring = true, CheckQuest = true})
                         return
                       end
                       QuestController.AbandonQuest()
