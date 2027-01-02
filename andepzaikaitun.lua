@@ -22,7 +22,7 @@ Config = {
     -- Provenance: RealKid artifact Stats tab and Fn_statsSetings handlers.
     SelectStats = {Melee = true, Defense = true, Sword = true, Gun = true, ["Demon Fruit"] = true},
     -- Provenance: RealKid artifact Stats Value default.
-    AutoStats = true,
+    AutoStats = true, BananaStats = true,
     AutoSwanGlasses = false, AutoLeiAccessory = false, AutoTwinHooks = false,
     -- RealKid source: Auto_SwanGG, AutoKilo, TwinHook.
     HuntGoals = {
@@ -61,6 +61,8 @@ do
     for _, key in ipairs({"SecretQuest", "AutoHopSecretHint", "SecretBuyGear", "CollectDrops", "Yama", "Tushita", "CursedDualKatana", "SoulGuitar", "AllowTrevorFruit", "AutoHop", "HopWhenIdle", "FpsBoost", "AutoStats", "AutoSwanGlasses", "AutoLeiAccessory", "AutoTwinHooks"}) do
       if type(options[key]) == "boolean" then Config[key] = options[key] end
     end
+    if type(options.BananaStats)=="boolean" then Config.BananaStats=options.BananaStats
+    elseif options.SelectStats or options.StatPointBatch then Config.BananaStats=false end
     if type(options.SelectStats)=="table" then
       for stat in pairs(Config.SelectStats) do Config.SelectStats[stat]=options.SelectStats[stat]==true end
     end
@@ -184,6 +186,8 @@ function Progression.toggleItems()
     end
 end
 function Progression.styleNote(storage,prices,sea)
+    if storage and ((storage.MeleesOwned or {}).Godhuman or (storage.Backpack or {}).Godhuman or
+        (storage.Tools or {}).Godhuman or (tonumber((storage.Melees or {}).Godhuman) or 0)>0) then return "Đã có Godhuman" end
     local styles=Progression.styles and Progression.styles[sea]
     if not storage or not styles or not prices or not storage.MeleesLiveScanDone then return "Chờ dữ liệu võ" end
     for _,name in ipairs(styles) do
@@ -196,6 +200,69 @@ function Progression.styleNote(storage,prices,sea)
         if mastery<price.NextLevelRequirement then return name.." • "..mastery.."/"..price.NextLevelRequirement end
     end
     return sea==3 and "Đã luyện xong chuỗi Godhuman" or "Đã đủ mastery ở Sea "..sea
+end
+
+-- kaigod.lua.txt 4904–4929. Never request more than the remaining capacity.
+function Progression.statPlan(stats,level,cap,available,chosen)
+    local function read(name)
+        local node=stats:FindFirstChild(name)
+        local value=node and node:FindFirstChild("Level")
+        return value and Progression.number(value.Value)
+    end
+    if not cap or cap<1 or not available or available<1 then return end
+    local name=chosen
+    if not name then
+        local melee,defense=read("Melee"),read("Defense")
+        if not level or level<1 or not melee or not defense then return end
+        if defense<cap and (defense<level/80 or cap-melee<100) then name="Defense"
+        elseif melee<cap then name="Melee"
+        else name="Sword" end
+    end
+    local value=read(name)
+    if value and value<cap then return name,math.min(cap-value,available) end
+end
+
+-- Kaitunmax.txt 20571–20601. Merge only complete, validated quantity snapshots.
+function Progression.snapshot(service,definitions)
+    local keys=service.KEYS
+    local rows=service:GetItems(keys.QUANTITY)
+    if type(rows)~="table" then return end
+    local out,seen={},{}
+    local count=0
+    for _,item in pairs(rows) do
+        count+=1
+        if count>8192 then return end
+        local amount=Progression.number(item.Value)
+        if not amount or not item.ItemId then return end
+        if amount==0 then continue end
+        if item.NetworkedUID~=nil then
+            local key=tostring(item.ItemId)..":"..tostring(item.NetworkedUID)
+            if seen[key] then continue end
+            seen[key]=true
+        end
+        local cfg=definitions.match(item.ItemId):unwrap()
+        local display=cfg.Display
+        local storage=cfg.Index and cfg.Index.StorageKey
+        local name=(display.Category=="Blox Fruit" and storage) or display.Name or storage
+        if type(name)~="string" or name=="" then return end
+        local entry=out[name] or {Name=name,Type=display.Category,Count=0,ItemId=item.ItemId}
+        entry.Count+=amount
+        entry.Amount=entry.Count
+        if keys.MASTERY and (display.Category=="Sword" or name=="Yama" or name=="Tushita") then
+            local ok,value=pcall(service.ReadItem,service,keys.MASTERY,item.ItemId,item.NetworkedUID)
+            local mastery=ok and Progression.number(value)
+            if mastery then entry.Mastery=math.max(entry.Mastery or 0,mastery) end
+        end
+        out[name]=entry
+    end
+    if next(out) then return out end
+end
+function Progression.readItems(storage)
+    local ok,result=pcall(function()
+        local svc=require(storage.ItemReplicationService)
+        return Progression.snapshot(svc,require(storage.ItemConfig))
+    end)
+    if ok then return result end
 end
 
 local function createSecretEngine(localPlayer, FastAttack)
@@ -236,8 +303,17 @@ local function createSecretEngine(localPlayer, FastAttack)
         return root and root:GetDescendants() or {}
     end
     local function FormatMagnetTime(t) return ("%ds"):format(math.floor(t)) end
+    local nextBagRead,bag=0,nil
     local function GetInventoryItems()
+        if os.clock()>=nextBagRead then
+            nextBagRead=os.clock()+5
+            bag=Progression.readItems(ReplicatedStorage)
+        end
         local result={}
+        if bag then
+            for _,row in pairs(bag) do table.insert(result,table.clone(row)) end
+            return result
+        end
         for k,v in pairs(ScriptStorage.Backpack or {}) do
             if type(v)=="table" and (not v.Name or v.Name==k) then
                 local row=table.clone(v)
@@ -6653,10 +6729,11 @@ if true then
               row("Tự cộng điểm",function() return Config.AutoStats end,function() Config.AutoStats=not Config.AutoStats end)
               row("Điểm mỗi lần",function() return Config.StatPointBatch end,function()
                 local choices={1,5,10,25,50}
+                Config.BananaStats=false
                 Config.StatPointBatch=choices[((table.find(choices,Config.StatPointBatch) or 0)%#choices)+1]
               end)
               for _,stat in ipairs({"Melee","Defense","Sword","Gun","Demon Fruit"}) do
-                row(stat,function() return Config.SelectStats[stat] end,function() Config.SelectStats[stat]=not Config.SelectStats[stat] end)
+                row(stat,function() return Config.SelectStats[stat] end,function() Config.BananaStats=false Config.SelectStats[stat]=not Config.SelectStats[stat] end)
               end
               for _,name in ipairs(Progression.blades) do
                 row(name,function() return Config[name] end,function() Config[name]=not Config[name] end,
@@ -6682,6 +6759,8 @@ if true then
               row("Lộ trình võ",function() return "Sea "..tostring(SeaIndex or "?") end,
                 function() if SetTask then SetTask("SideTask",Progression.styleNote(ScriptStorage,MeleePrices,SeaIndex)) end end,
                 function() return Progression.styleNote(ScriptStorage,MeleePrices,SeaIndex) end)
+              row("Cộng điểm Banana",function() return Config.BananaStats end,function() Config.BananaStats=not Config.BananaStats end,
+                function() return Config.BananaStats and "Melee, Defense, Sword" or "Theo chỉ số và số điểm đã chọn" end)
               local function paintAll() for _,paint in ipairs(paints) do paint() end end
               opener.Activated:Connect(function()
                 paintAll()
@@ -8139,25 +8218,20 @@ if true then
                 local data = LocalPlayer:FindFirstChild("Data")
                 local points = data and data:FindFirstChild("Points")
                 local stats = data and data:FindFirstChild("Stats")
-                local available = points and tonumber(points.Value)
-                local amount = tonumber(Config.StatPointBatch) or 1
-                if amount ~= amount or amount == math.huge or amount == -math.huge then
-                  amount = 1
+                local available=points and Progression.number(points.Value)
+                if not stats or not available or available<1 then return false end
+                if Config.BananaStats then
+                  statName=nil
+                else
+                  if not Config.SelectStats[statName] then return false end
+                  available=math.min(available,Config.StatPointBatch)
                 end
-                amount = math.max(1, math.floor(amount))
-
-                if not stats or not available or available <= 0 then
-                  return false
-                end
-
-                if not (Config.SelectStats or {})[statName] or not stats:FindFirstChild(statName) then
-                  return false
-                end
-
-                local ok = pcall(function()
-                  Remotes.CommF_:InvokeServer("AddPoint", statName, math.min(amount, available))
-                end)
-                return ok
+                local cap=Progression.number(LocalPlayer:GetAttribute("LevelCap")) or Progression.number(MaxLevel)
+                if not cap or cap>Config.MaxLevel then return false end
+                local name,amount=Progression.statPlan(stats,Progression.number(GetLiveLevel()),cap,available,statName)
+                if not name or _G.Stop or not Config.AutoStats then return false end
+                local result=Remotes.CommF_:InvokeServer("AddPoint",name,amount)
+                return result~=false
               end
 
               GetLiveLevel = function()
@@ -8544,7 +8618,11 @@ if true then
                   inventoryOK = true
                 end)
 
-                ScriptStorage.HuntInventoryReady = inventoryOK
+                local replicatedBag=Progression.readItems(ReplicatedStorage)
+                if replicatedBag then
+                  for _,row in pairs(replicatedBag) do Progression.merge(backpack,row) end
+                end
+                ScriptStorage.HuntInventoryReady = inventoryOK or replicatedBag~=nil
                 ScriptStorage.Backpack = backpack
               end
 
@@ -9259,9 +9337,9 @@ if true then
 
               GodhumanMaterials = {["Fish Tail"] = {20, 3, {"Fishman Raider", "Fishman Captain"}, {"DeepForestIsland3", 1, 1775, "Turtle Adventure Quest Giver"}}, ["Dragon Scale"] = {10, 3, {"Dragon Crew Warrior", "Dragon Crew Archer"}, {"DragonCrewQuest", 1, 1575, "Dragon Crew Quest Giver"}}, ["Magma Ore"] = {20, 2, {"Magma Ninja"}, {"FireSideQuest", 1, 1100, "Fire Quest Giver"}}, ["Mystic Droplet"] = {10, 2, {"Sea Soldier", "Water Fighter"}, {"ForgottenQuest", 2, 1425, "Forgotten Quest Giver"}}}
               SeaIndexes = {"Main", "Dressrosa", "Zou"}
-              TasksOrder = {"CannonBuyController", "MeleeBuyController", "SpecialBossesTask", "RaidController",
+              TasksOrder = {"Tushita", "CannonBuyController", "MeleeBuyController", "SpecialBossesTask", "RaidController",
                 "Trevor", "UtillyItemsActivitation", "ColosseumPuzzle", "ThirdSeaPuzzle", "PirateRaid",
-                "SecondSeaPuzzle", "CollectDrops", "Yama", "Tushita", "CursedDualKatana", "SoulGuitar",
+                "SecondSeaPuzzle", "CollectDrops", "Yama", "CursedDualKatana", "SoulGuitar",
                 "ItemHunt", "BossesTask", "LevelFarm"}
 
               MaxLevel = tonumber(Config.MaxLevel) or 3000
@@ -14232,6 +14310,7 @@ if true then
                   end
                 end
 
+                if GodHumanFlag and (IsMeleePurchaseComplete("Godhuman") or ScriptStorage.Backpack.Godhuman) then GodHumanFlag=false end
                 if GodHumanFlag then
                   local function fn35()
                     for pass=1,2 do
@@ -15713,6 +15792,10 @@ if true then
             end
 
             local function fn45()
+              -- RealKid Kaitun Main 6615. A confirmed Godhuman supersedes missing cached prerequisites.
+              if IsMeleePurchaseComplete("Godhuman") or ScriptStorage.Backpack.Godhuman then
+                return nil,"Complete"
+              end
               local tbl10 = tbl[SeaIndex] or {}
 
               for _, v15 in ipairs(tbl10) do
@@ -16571,7 +16654,7 @@ if true then
 
             local nextBladeSync,loadAfter=0,{}
             FunctionsHandler.MeleesController:RegisterMethod("Start", function()
-              if CurrentTask=="SecretQuest" or CurrentTask=="CursedDualKatana" or CurrentTask=="SoulGuitar" then return end
+              if CurrentTask=="Tushita" or CurrentTask=="SecretQuest" or CurrentTask=="CursedDualKatana" or CurrentTask=="SoulGuitar" then return end
               if FunctionsHandler.RaidController then
                 if FunctionsHandler.RaidController.Initalized then
                   if FunctionsHandler.RaidController.Methods.IsLocked then
@@ -16750,7 +16833,7 @@ if true then
                       nextBladeSync=now+20
                       pcall(RefreshInventory)
                     end
-                    if _G.Stop or CurrentTask=="SecretQuest" or CurrentTask=="CursedDualKatana" or CurrentTask=="SoulGuitar" then return end
+                    if _G.Stop or CurrentTask=="Tushita" or CurrentTask=="SecretQuest" or CurrentTask=="CursedDualKatana" or CurrentTask=="SoulGuitar" then return end
                     local goal=Progression.nextBlade(ScriptStorage,LocalPlayer,Config)
                     ScriptStorage.ForceToUseSword=goal
                     if goal then
@@ -20668,83 +20751,110 @@ local function isDropAlreadyOwned(drop)
             SoulGuitarProcess = Remotes.CommF_:InvokeServer("gravestoneEvent", 2, true)
           end)
 
-          FunctionsHandler.Tushita:RegisterMethod("Refresh", function()
-            if ScriptStorage.Backpack.Tushita then
-              return
+          -- kaigod.lua.txt 11040–11046, 13389–13445. Kaitunmax.txt 16060–16143.
+          do
+            local points={
+              CFrame.new(-10752,417,-9366), CFrame.new(-11672,334,-9474),
+              CFrame.new(-12132,521,-10655), CFrame.new(-13336,486,-6985), CFrame.new(-13489,337,-7925)
+            }
+            local gate=CFrame.new(5677.541,28.5334,357.9483)
+            local stepSince,lastMode,lastIndex=0,nil,nil
+            local nextPoll,opened,torchIndex,held,lastIndra,attempts,deferUntil=0,nil,1,nil,-math.huge,0,0
+            local function active()
+              return not _G.Stop and Config.Tushita and SeaIndex==3 and ScriptStorage.PlayerData.Level>=2000
+                and ScriptStorage.HuntInventoryReady and not ScriptStorage.Backpack.Tushita and not ScriptStorage.Tools.Tushita
             end
-
-            if ScriptStorage.PlayerData.Level < 2000 then
-              return
+            local function hitbox()
+              local map=workspace:FindFirstChild("Map")
+              local falls=map and map:FindFirstChild("Waterfall")
+              local island=falls and falls:FindFirstChild("IslandModel")
+              return island and island:FindFirstChild("Hitbox",true)
             end
-
-            if SeaIndex ~= 3 then
-              return
-            end
-            if os.clock()>=(FunctionsHandler.Tushita.NextCheck or 0) then
-              FunctionsHandler.Tushita.NextCheck=os.clock()+10
-              TushitaProgress=Remotes.CommF_:InvokeServer("TushitaProgress")
-            end
-
-            if type(TushitaProgress)~="table" then TushitaProgress=nil return end
-            if TushitaProgress.OpenedDoor then
-              if CombatController.FindLiveTarget("Longma") then
-                TushitaProgress = nil
-                return 2
+            local function nextTorch()
+              local map=workspace:FindFirstChild("Map")
+              local turtle=map and map:FindFirstChild("Turtle")
+              local group=turtle and turtle:FindFirstChild("QuestTorches")
+              while torchIndex<=#points do
+                local part=group and group:FindFirstChild("Torch"..torchIndex)
+                local fx=part and part:FindFirstChild("Particles")
+                local light=fx and fx:FindFirstChild("Main")
+                if not light or not light.Enabled then return safeInstanceCFrame(part) or points[torchIndex],light end
+                torchIndex+=1
+                attempts=0
               end
-            elseif CombatController.FindLiveTarget("rip_indra True Form") then
-              TushitaProgress = nil
-              return 1
             end
-          end)
-
-          FunctionsHandler.Tushita:RegisterMethod("Start", function(arg)
-            if arg ~= 1 then
-              if arg ~= 2 then
+            FunctionsHandler.Tushita:RegisterMethod("Refresh",function()
+              if not active() or os.clock()<deferUntil then return end
+              local now=os.clock()
+              if now>=nextPoll then
+                nextPoll=now+3
+                opened=nil
+                local reply=Remotes.CommF_:InvokeServer("TushitaProgress")
+                if type(reply)=="table" then opened=reply.OpenedDoor==true end
+              end
+              if opened then
+                if CombatController.FindLiveTarget("Longma") then return "Longma" end
                 return
               end
-              CombatController.Attack("Longma")
-              return
-            end
-
-            if ScriptStorage.Tools["Holy Torch"] then
+              local torch=Progression.tool(LocalPlayer,"Holy Torch")
+              if torch~=held then held,torchIndex,attempts=torch,1,0 end
+              if torch then return "light" end
+              if opened==nil then return end
+              if CombatController.FindLiveTarget("rip_indra True Form") then lastIndra=now end
+              local box=hitbox()
+              if (box and box:FindFirstChild("TouchInterest")) or now-lastIndra<20 then return "gate" end
+            end)
+            FunctionsHandler.Tushita:RegisterMethod("Start",function(mode)
+              if not active() then return end
+              if mode~=lastMode or lastIndex~=torchIndex then
+                lastMode,lastIndex,stepSince=mode,torchIndex,os.clock()
+              elseif os.clock()-stepSince>90 then
+                deferUntil,lastMode=os.clock()+30,nil
+                TweenController.Stop(false)
+                SetTask("MainTask","Tushita • Tạm dừng, thử lại sau 30 giây")
+                return
+              end
+              if mode=="Longma" then
+                if opened and CombatController.FindLiveTarget("Longma") then
+                  CombatController.Attack("Longma")
+                  pcall(RefreshInventory)
+                end
+                return
+              end
+              if mode=="gate" then
+                if not Progression.tool(LocalPlayer,"Holy Torch") then
+                  SetTask("MainTask","Tushita • Lấy Holy Torch")
+                  TweenController.Create(safeInstanceCFrame(hitbox()) or gate)
+                end
+                return
+              end
+              if mode~="light" or not held or Progression.tool(LocalPlayer,"Holy Torch")~=held then return end
+              local target,light=nextTorch()
+              if not target then
+                SetTask("MainTask","Tushita • Chờ xác nhận mở cửa")
+                torchIndex,attempts,nextPoll,deferUntil=1,0,0,os.clock()+4
+                return
+              end
+              SetTask("MainTask","Tushita • Thắp đuốc "..torchIndex.."/5")
+              if CaculateDistance(target)>10 then TweenController.Create(target) return end
               FunctionsHandler.LocalPlayerController.Methods.EquipTool:Call("Holy Torch")
-              local map = workspace:FindFirstChild("Map")
-              local turtle = map and map:FindFirstChild("Turtle")
-              local questTorches = turtle and turtle:FindFirstChild("QuestTorches")
-              if not questTorches then
-                SetTask("MainTask", "Tushita | Waiting for torch room")
-                return
-              end
-
-              for i = 1, 5 do
-                local v15 = questTorches:FindFirstChild("Torch" .. i)
-
-                if v15 then
-                  TweenController.Create(v15.CFrame)
-                  local now4 = os.clock()
-
-                  while v15.Parent do
-                    if not ((v15:FindFirstChild("Particles") and v15.Particles:FindFirstChild("Main")) and v15.Particles.Main.Enabled) then
-                      if (os.clock() - now4) < 15 then
-                        task.wait(0.1)
-                        continue
-                      end
-                    end
-
-                    break
-                  end
+              if not active() or not LocalPlayer.Character or held.Parent~=LocalPlayer.Character or CaculateDistance(target)>10 then return end
+              local reply=Remotes.CommF_:InvokeServer("TushitaProgress","Torch",torchIndex)
+              task.wait(0.7)
+              if not active() or Progression.tool(LocalPlayer,"Holy Torch")~=held then return end
+              if (light and light.Parent and light.Enabled) or (not light and reply~=false) then
+                torchIndex+=1
+                attempts=0
+                if torchIndex>#points then nextPoll=0 end
+              else
+                attempts+=1
+                if attempts>=3 then
+                  attempts,nextPoll,deferUntil=0,0,os.clock()+8
+                  SetTask("MainTask","Tushita • Chờ xác nhận đuốc "..torchIndex)
                 end
               end
-
-              return
-            end
-
-            FunctionsHandler.LocalPlayerController.Methods.EquipTool:Call("Holy Torch")
-            if TweenController.Playing then
-              return
-            end
-            TweenController.Create(CFrame.new(5714, 20, 256))
-          end)
+            end)
+          end
 
           FunctionsHandler.CursedDualKatana:RegisterMethod("Refresh", function()
             if Config.CursedDualKatana then
@@ -21841,7 +21951,10 @@ local function isDropAlreadyOwned(drop)
                 if arg=="SoulGuitar" or arg=="CursedDualKatana" then
                   taskRetryAt[arg]=os.clock()+2
                 end
-                if arg=="Yama" or arg=="Tushita" then
+                if arg=="Tushita" then
+                  if arg2=="Longma" then taskRetryAt[arg]=os.clock()+10 end
+                end
+                if arg=="Yama" then
                   taskRetryAt[arg]=os.clock()+15
                   pcall(RefreshInventory)
                 end
@@ -21970,6 +22083,11 @@ local function isDropAlreadyOwned(drop)
               local nextStat = 1
               while not _G.Stop do
                 task.wait(0.3)
+                if not Config.AutoStats then continue end
+                if Config.BananaStats then
+                  pcall(AddPoint)
+                  continue
+                end
                 for offset = 0, #statNames - 1 do
                   local index = ((nextStat + offset - 1) % #statNames) + 1
                   local ok, attempted = pcall(AddPoint, statNames[index])
